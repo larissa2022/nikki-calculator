@@ -3,6 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { createClient } from '@supabase/supabase-js'
+import {
+  assertStrictSupabaseUrl,
+  keyLooksLikeSecretOrServiceRole,
+} from '../lib/seal100x-security.mjs'
 
 const DEV_PROJECT_REF = 'tfwejruvdahonacyldrg'
 const PROD_PROJECT_REF = 'fopyjewbsvusftpqbtml'
@@ -108,20 +112,7 @@ const assertDevelopmentOnly = (options) => {
   }
 }
 
-const envLooksLikeServiceRoleKey = (value) => {
-  if (!value) return false
-  if (value.toLowerCase().includes('service_role')) return true
-
-  const parts = value.split('.')
-  if (parts.length < 2) return false
-
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-    return payload?.role === 'service_role'
-  } catch {
-    return false
-  }
-}
+const envLooksLikeServiceRoleKey = (value) => keyLooksLikeSecretOrServiceRole(value)
 
 const assertNoProductionOrServiceRoleEnv = () => {
   for (const [key, value] of Object.entries(process.env)) {
@@ -130,7 +121,7 @@ const assertNoProductionOrServiceRoleEnv = () => {
       fail(`Environment variable ${key} references the production project; clear it before running this development-only tool`)
     }
     if (normalizedKey.includes('SUPABASE') && normalizedKey.includes('KEY') && envLooksLikeServiceRoleKey(value)) {
-      fail(`Environment variable ${key} appears to contain a service_role key; service_role is not allowed`)
+      fail(`Environment variable ${key} appears to contain a secret or service_role key; privileged keys are not allowed`)
     }
   }
 }
@@ -145,15 +136,13 @@ const getDevelopmentSupabaseEnv = () => {
   if (url.includes(PROD_PROJECT_REF)) {
     fail(`Refusing to run development apply against production project ref ${PROD_PROJECT_REF}`)
   }
-  if (!url.includes(DEV_PROJECT_REF)) {
-    fail(`Development Supabase URL must contain project ref ${DEV_PROJECT_REF}`)
-  }
+  const normalizedUrl = assertStrictSupabaseUrl(url, DEV_PROJECT_REF, 'Development Supabase')
   if (envLooksLikeServiceRoleKey(anonKey)) {
-    fail('Refusing to run with a service_role key')
+    fail('Refusing to run with a secret or service_role key')
   }
 
   return {
-    url,
+    url: normalizedUrl,
     anonKey,
     target: 'development',
     projectRef: DEV_PROJECT_REF,
