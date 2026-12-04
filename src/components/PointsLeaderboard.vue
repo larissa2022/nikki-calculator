@@ -2,16 +2,21 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { supabase } from '../api/supabase'
 import { fetchPointsLeaderboard } from '../api/pointsService'
+import { createSwipePager, useMobileViewport } from '../composables/useMobileViewport'
 
 const PERIODS = [
   { key: 'total', label: '总榜', description: '统计全部已生效积分' },
   { key: 'current_month', label: '当月榜', description: '按北京时间统计本月已生效积分' },
   { key: 'last_month', label: '上月榜', description: '这里展示上个月最终确定的积分和排名' }
 ]
-const PAGE_SIZE = 20
+const { isMobile } = useMobileViewport()
+const pageSize = computed(() => (isMobile.value ? 10 : 20))
 
 const activePeriod = ref('total')
 const currentPage = ref(1)
+const goPrevPage = () => { if (currentPage.value > 1) currentPage.value -= 1 }
+const goNextPage = () => { if (currentPage.value < totalPages.value) currentPage.value += 1 }
+const swipePager = createSwipePager({ onPrev: goPrevPage, onNext: goNextPage })
 const states = reactive({
   total: { rows: [], isLoading: false, loadError: false, loaded: false },
   current_month: { rows: [], isLoading: false, loadError: false, loaded: false },
@@ -22,16 +27,18 @@ const activeState = computed(() => states[activePeriod.value])
 const activeDefinition = computed(() => (
   PERIODS.find(period => period.key === activePeriod.value) || PERIODS[0]
 ))
-const totalPages = computed(() => Math.max(1, Math.ceil(activeState.value.rows.length / PAGE_SIZE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(activeState.value.rows.length / pageSize.value)))
 const emptyDescription = computed(() => (
   activePeriod.value === 'last_month'
     ? '上一个完整自然月没有已生效积分。'
     : '新的有效贡献和审核积分生效后会显示在这里。'
 ))
 const visibleRows = computed(() => {
-  const start = (currentPage.value - 1) * PAGE_SIZE
-  return activeState.value.rows.slice(start, start + PAGE_SIZE)
+  const start = (currentPage.value - 1) * pageSize.value
+  return activeState.value.rows.slice(start, start + pageSize.value)
 })
+
+watch(pageSize, () => { currentPage.value = 1 })
 
 const loadLeaderboard = async (period = activePeriod.value, { force = false } = {}) => {
   const state = states[period]
@@ -122,7 +129,18 @@ onMounted(() => loadLeaderboard())
     </div>
 
     <template v-else>
-      <ol class="ranking-list" aria-label="积分排名">
+      <nav v-if="totalPages > 1" class="pager pager--top" aria-label="积分排行榜顶部分页">
+        <button type="button" :disabled="currentPage === 1" @click="goPrevPage">上一页</button>
+        <span>第 {{ currentPage }} / {{ totalPages }} 页</span>
+        <button type="button" :disabled="currentPage === totalPages" @click="goNextPage">下一页</button>
+      </nav>
+
+      <ol
+        class="ranking-list"
+        aria-label="积分排名"
+        @touchstart.passive="swipePager.onTouchStart"
+        @touchend.passive="swipePager.onTouchEnd"
+      >
         <li
           v-for="(row, index) in visibleRows"
           :key="`${activePeriod}-${currentPage}-${index}-${row.rank}-${row.displayName}`"
@@ -178,6 +196,7 @@ h2 { margin: 0; color: #1e293b; font-size: 24px; font-weight: 900; }
 .state-card button { margin-top: 6px; }
 .error-state { border-color: #fecdd3; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; color: #64748b; font-size: 11px; font-weight: 800; }
+.pager--top { margin-top: 0; margin-bottom: 12px; }
 .pager button:disabled { cursor: not-allowed; opacity: 0.4; }
 
 @media (max-width: 640px) {

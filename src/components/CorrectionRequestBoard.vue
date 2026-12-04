@@ -289,6 +289,7 @@ const submitReport = async () => {
   }
 }
 
+const activeBoardTab = ref('submit')
 const formatDate = value => {
   if (!value) return '时间未知'
   const date = new Date(value)
@@ -347,7 +348,24 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <form class="report-form" @submit.prevent="submitReport">
+      <div class="correction-subtabs" role="tablist" aria-label="图鉴报错视图切换">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeBoardTab === 'submit'"
+          :class="{ active: activeBoardTab === 'submit' }"
+          @click="activeBoardTab = 'submit'"
+        >提交报错</button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeBoardTab === 'history'"
+          :class="{ active: activeBoardTab === 'history' }"
+          @click="activeBoardTab = 'history'"
+        >我的记录 ({{ requests.length }})</button>
+      </div>
+
+      <form v-if="activeBoardTab === 'submit'" class="report-form" @submit.prevent="submitReport">
         <div class="form-section">
           <label for="correction-search">1. 查找需要报错的服装</label>
           <div class="search-row">
@@ -481,7 +499,7 @@ onBeforeUnmount(() => {
         </template>
       </form>
 
-      <section class="history-section" aria-labelledby="my-corrections-title">
+      <section v-else class="history-section" aria-labelledby="my-corrections-title">
         <div class="history-header">
           <div>
             <p class="eyebrow">只对你可见</p>
@@ -574,7 +592,10 @@ input:focus, textarea:focus, select:focus { border-color: #f472b6; box-shadow: 0
 .notice.success { background: #ecfdf5; color: #047857; }
 .notice.warning { background: #fffbeb; color: #b45309; }
 .notice.error, .error-state { background: #fff1f2; color: #be123c; }
-.history-section { margin-top: 20px; }
+.history-section { margin-top: 0; }
+.correction-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; margin-bottom: 12px; border-radius: var(--nk-radius-pill, 999px); background: var(--nk-pink-50, #fff7fa); border: 1px solid var(--nk-line, #f3e6ee); }
+.correction-subtabs button { border: 0; min-height: 38px; padding: 8px 10px; border-radius: var(--nk-radius-pill, 999px); background: transparent; color: var(--nk-text-soft, #8a8091); font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.2s; }
+.correction-subtabs button.active { background: #fff; color: var(--nk-primary, #db2777); box-shadow: var(--nk-shadow-soft, 0 4px 12px rgba(190, 120, 160, 0.12)); }
 .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .state-card { display: grid; gap: 6px; justify-items: center; padding: 24px; border-radius: 13px; background: #f8fafc; color: #64748b; font-size: 12px; text-align: center; }
 .history-list { display: grid; gap: 10px; }

@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { contributionService } from '../api/contributionService'
 import { supabase } from '../api/supabase'
 import { suitService } from '../api/suitService'
+import { createSwipePager, useMobileViewport } from '../composables/useMobileViewport'
 
 const props = defineProps({
   wardrobe: { type: Array, required: true }, 
@@ -18,16 +19,27 @@ const isRecognizing = ref(false)
 const isSuitListLoading = ref(false)
 const suitListError = ref('')
 
+const { isMobile } = useMobileViewport()
+const showBatchImport = ref(false)
 const filterStatus = ref('all') 
 const currentPage = ref(1)
-const pageSize = 24 
+// 手机端 2 列 × 4 行 = 8 套适屏展示，PC 端保持 24 套
+const pageSize = computed(() => (isMobile.value ? 8 : 24))
+
+const goPrevPage = () => {
+  if (currentPage.value > 1) currentPage.value -= 1
+}
+const goNextPage = () => {
+  if (currentPage.value < totalPages.value) currentPage.value += 1
+}
+const swipePager = createSwipePager({ onPrev: goPrevPage, onNext: goNextPage })
 
 // 🌟 弹窗与临时状态管理
 const selectedSuit = ref(null)
 const localOwnedIds = ref([]) // 用于在弹窗中暂存勾选状态
 const dbSuitList = ref([])
 
-watch([searchQuery, filterStatus], () => {
+watch([searchQuery, filterStatus, pageSize], () => {
   currentPage.value = 1
 })
 
@@ -143,10 +155,10 @@ const filteredSuits = computed(() => {
   return result
 })
 
-const totalPages = computed(() => Math.ceil(filteredSuits.value.length / pageSize))
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredSuits.value.length / pageSize.value)))
 const paginatedSuits = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredSuits.value.slice(start, start + pageSize)
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredSuits.value.slice(start, start + pageSize.value)
 })
 
 // ====== AI 扫描与批量导入 ======
@@ -278,27 +290,32 @@ const submitMissingSuits = async (namesArray) => {
 <template>
   <div class="suit-gallery">
     
-    <div class="batch-import-zone">
-      <div class="zone-header">
-        <h2>🎁 唤醒套装特区</h2>
-        <span class="sub-title">光速点亮全图鉴的终极捷径</span>
-      </div>
+    <div class="batch-import-collapsible">
+      <button
+        type="button"
+        class="batch-toggle-btn"
+        :aria-expanded="showBatchImport"
+        @click="showBatchImport = !showBatchImport"
+      >
+        <span>🎁 批量导入 / 扫码唤醒套装</span>
+        <span class="batch-toggle-arrow">{{ showBatchImport ? '收起 ▲' : '展开 ▼' }}</span>
+      </button>
 
-      <div class="ai-scan-zone">
-        <label class="btn-scan" :class="{ 'scanning': isRecognizing }">
-          <span v-if="!isRecognizing">📸 上传【套装图鉴】截图识别</span>
-          <span v-else>🔍 AI 正在提取套装基因...</span>
-          <input type="file" accept="image/*" @change="onFileChange" :disabled="isRecognizing" hidden />
-        </label>
-      </div>
+      <div v-if="showBatchImport" class="batch-import-zone">
+        <div class="ai-scan-zone">
+          <label class="btn-scan" :class="{ 'scanning': isRecognizing }">
+            <span v-if="!isRecognizing">📸 上传【套装图鉴】截图识别</span>
+            <span v-else>🔍 AI 正在提取套装基因...</span>
+            <input type="file" accept="image/*" @change="onFileChange" :disabled="isRecognizing" hidden />
+          </label>
+        </div>
 
-      <div class="import-controls">
-        <textarea v-model="importText" rows="2" placeholder="或者在这里直接输入套装名字（如：星之海, 韶颜倾城），用逗号或空格隔开..."></textarea>
-        <button class="btn-primary" @click="handleSuitImport">一键全部集齐</button>
+        <div class="import-controls">
+          <textarea v-model="importText" rows="2" placeholder="或者在这里直接输入套装名字（如：星之海, 韶颜倾城），用逗号或空格隔开..."></textarea>
+          <button class="btn-primary" @click="handleSuitImport">一键全部集齐</button>
+        </div>
       </div>
     </div>
-
-    <div class="divider"><span class="heart-deco">♥</span></div>
 
     <div class="visual-gallery-zone">
       <div class="gallery-header-row">
@@ -325,7 +342,21 @@ const submitMissingSuits = async (namesArray) => {
         <button class="btn-refresh" @click="refreshGallery">重试</button>
       </div>
 
-      <div class="suit-grid" v-else-if="paginatedSuits.length > 0">
+      <template v-else-if="paginatedSuits.length > 0">
+        <div class="suit-top-pager" v-if="totalPages > 1">
+          <span class="suit-pager-hint">左右滑或点按钮切页</span>
+          <div class="suit-inline-pager">
+            <button type="button" :disabled="currentPage === 1" @click="goPrevPage" aria-label="上一页">‹</button>
+            <span>{{ currentPage }} / {{ totalPages }}</span>
+            <button type="button" :disabled="currentPage === totalPages" @click="goNextPage" aria-label="下一页">›</button>
+          </div>
+        </div>
+
+        <div
+          class="suit-grid"
+          @touchstart.passive="swipePager.onTouchStart"
+          @touchend.passive="swipePager.onTouchEnd"
+        >
         <div 
           v-for="suit in paginatedSuits" 
           :key="suit.name" 
@@ -351,8 +382,9 @@ const submitMissingSuits = async (namesArray) => {
           <div v-if="!suit.hasParts" class="no-parts-note">已收录套装，待补部件</div>
           <button class="btn-unlock" v-else-if="!suit.isComplete" @click.stop="unlockSingleSuit(suit)">一键补齐部件</button>
         </div>
-      </div>
-      
+        </div>
+      </template>
+
       <div v-else class="empty-state"><p>没有找到符合条件的套装哦~</p></div>
 
       <div class="pagination" v-if="totalPages > 1">
@@ -426,6 +458,16 @@ const submitMissingSuits = async (namesArray) => {
    🎁 2. 唤醒套装特区 & 顶部工具栏
    ========================================== */
 .zone-header { margin-bottom: 12px; }
+.batch-import-collapsible { margin-bottom: 14px; }
+.batch-toggle-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: var(--nk-radius-md, 14px); border: 1px solid var(--nk-pink-200, #fbd5e5); background: linear-gradient(135deg, var(--nk-pink-50, #fff7fa), var(--nk-lilac-50, #f9f6ff)); color: var(--nk-primary, #db2777); font-size: 13px; font-weight: 900; cursor: pointer; min-height: 44px; }
+.batch-toggle-arrow { font-size: 11px; color: var(--nk-text-soft, #8a8091); }
+.batch-import-zone { margin-top: 10px; padding: 12px; border-radius: var(--nk-radius-md, 14px); background: #fff; border: 1px solid var(--nk-line, #f3e6ee); }
+.suit-top-pager { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+.suit-pager-hint { font-size: 11px; color: var(--nk-text-soft, #8a8091); font-weight: 700; }
+.suit-inline-pager { display: flex; align-items: center; gap: 8px; }
+.suit-inline-pager button { background: #fff; border: 1px solid var(--nk-line, #f3e6ee); width: 32px; height: 32px; border-radius: 50%; color: var(--nk-text-strong, #3b3340); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.suit-inline-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.suit-inline-pager span { font-size: 12px; font-weight: 800; color: var(--nk-text-strong, #3b3340); min-width: 44px; text-align: center; }
 .zone-header h2 { margin: 0; color: #db2777; font-size: 18px; font-weight: 900; }
 .sub-title { font-size: 11px; color: #94a3b8; font-weight: bold; }
 

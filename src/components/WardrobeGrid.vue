@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { createSwipePager, useMobileViewport } from '../composables/useMobileViewport'
 
 const props = defineProps({
   wardrobe: { type: Array, required: true },
@@ -16,8 +17,18 @@ const selectedIds = ref([])
 const activeCategory = ref('全部')
 const categories = ['全部', '发型', '连衣裙', '外套', '上装', '下装', '袜子', '鞋子', '饰品', '妆容', '萤光之灵']
 
+const { isMobile } = useMobileViewport()
 const currentPage = ref(1)
-const pageSize = ref(40)
+// 手机端 3 列 × 6 行 = 18 件适屏展示，PC 端保持 40 件
+const pageSize = computed(() => (isMobile.value ? 18 : 40))
+
+const goPrevPage = () => {
+  if (currentPage.value > 1) currentPage.value -= 1
+}
+const goNextPage = () => {
+  if (currentPage.value < totalPages.value) currentPage.value += 1
+}
+const swipePager = createSwipePager({ onPrev: goPrevPage, onNext: goNextPage })
 
 // ====== 🌟 核心：收集进度计算 (用于顶部展示) ======
 // ====== 🌟 核心：收集进度计算 (用于顶部展示) ======
@@ -92,7 +103,7 @@ const toggleSelectAll = () => {
   }
 }
 
-watch([activeCategory, searchQuery], () => {
+watch([activeCategory, searchQuery, pageSize], () => {
   currentPage.value = 1
   selectedIds.value = []
 })
@@ -170,7 +181,21 @@ const batchDelete = () => {
       </button>
     </div>
     
-    <div class="grid-wrapper" v-if="paginatedClothes.length > 0">
+    <div class="top-pager-bar" v-if="totalPages > 1">
+      <span class="pager-hint">左右滑或点按钮切页</span>
+      <div class="inline-pager">
+        <button type="button" :disabled="currentPage === 1" @click="goPrevPage" aria-label="上一页">‹</button>
+        <span>{{ currentPage }} / {{ totalPages }}</span>
+        <button type="button" :disabled="currentPage === totalPages" @click="goNextPage" aria-label="下一页">›</button>
+      </div>
+    </div>
+
+    <div
+      class="grid-wrapper"
+      v-if="paginatedClothes.length > 0"
+      @touchstart.passive="swipePager.onTouchStart"
+      @touchend.passive="swipePager.onTouchEnd"
+    >
       <div 
         v-for="item in paginatedClothes" 
         :key="item.id" 
@@ -301,6 +326,12 @@ const batchDelete = () => {
 .simple-pager button { background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); width: 38px; height: 38px; border-radius: 50%; color: var(--nk-text-strong, #3b3340); cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: var(--nk-shadow-soft); }
 .simple-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
 .simple-pager span { font-size: 12px; color: var(--nk-text-soft, #8a8091); font-weight: 800; }
+.top-pager-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+.pager-hint { font-size: 11px; color: var(--nk-text-soft, #8a8091); font-weight: 700; }
+.inline-pager { display: flex; align-items: center; gap: 8px; }
+.inline-pager button { background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); width: 32px; height: 32px; border-radius: 50%; color: var(--nk-text-strong, #3b3340); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.inline-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.inline-pager span { font-size: 12px; color: var(--nk-text-strong, #3b3340); font-weight: 800; min-width: 44px; text-align: center; }
 .btn-batch-del { border: none !important; width: auto !important; height: auto !important; border-radius: 8px !important; background: #f43f5e !important; color: white !important; padding: 6px 12px !important; font-size: 12px !important; font-weight: bold !important; margin-left: 8px; }
 .batch-bar-overlay { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
