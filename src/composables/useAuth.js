@@ -51,15 +51,8 @@ export function useAuth() {
       } catch (capabilityError) {
         if (!isCurrentRequest()) return
         console.error('获取管理员能力失败:', capabilityError.message)
-        adminCapabilities.value = normalizeAdminCapabilities({
-          is_super_admin: data?.role === 'super_admin' || Number(data?.role_level) === 2,
-          can_review_low_risk: data?.role === 'super_admin' || Number(data?.role_level) === 2,
-          can_review_suits: data?.role === 'super_admin' || Number(data?.role_level) === 2,
-          can_permanently_reject: data?.role === 'super_admin' || Number(data?.role_level) === 2,
-          can_manage_admin_terms: data?.role === 'super_admin',
-          can_manage_candidate_exclusions: data?.role === 'super_admin' || Number(data?.role_level) === 2,
-          can_review_high_risk: data?.role === 'super_admin' || Number(data?.role_level) === 2
-        })
+        // 严格失败关闭：受控能力查询失败时不回退读取前端 profiles 字段
+        adminCapabilities.value = { ...EMPTY_ADMIN_CAPABILITIES }
       }
     } catch (err) {
       if (!isCurrentRequest()) return
@@ -100,6 +93,9 @@ export function useAuth() {
       supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
           resetState(true)
+        } else if (event === 'INITIAL_SESSION') {
+          // 初次加载由下方 getSession() 统一处理，避免冷启动并发双拉 profile
+          return
         } else {
           startSession(session?.user || null)
         }

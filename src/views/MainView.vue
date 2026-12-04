@@ -22,7 +22,6 @@ const props = defineProps({
   userProfile: Object, // 🌟 接收全局档案数据
   isAdmin: Boolean, 
   adminCapabilities: { type: Object, default: () => ({}) },
-  userQuota: Number,
   fullWardrobeData: Array, 
   myWardrobeIds: Array, 
   wardrobeSyncStatus: { type: String, default: 'idle' },
@@ -115,9 +114,9 @@ watch(
         @open-import="switchTab('import')"
         @retry-wardrobe="emit('retry-wardrobe')"
       />
-      <ImportZone v-if="currentTab === 'import'" :key="currentUser?.id || 'guest'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :quota="userQuota" :isLoggedIn="!!currentUser" :userId="currentUser?.id || ''" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-profile="emit('refresh-profile')" />
-      <WardrobeGrid v-if="currentTab === 'wardrobe'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud')" />
-      <SuitGallery v-if="currentTab === 'suits'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-catalog="emit('refresh-catalog')" />
+      <ImportZone v-if="currentTab === 'import'" :key="currentUser?.id || 'guest'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" :userId="currentUser?.id || ''" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-profile="emit('refresh-profile')" />
+      <WardrobeGrid v-if="currentTab === 'wardrobe'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" />
+      <SuitGallery v-if="currentTab === 'suits'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-catalog="emit('refresh-catalog', $event)" />
       <ContributorGallery v-if="currentTab === 'contributors'" :wardrobe="fullWardrobeData" />
       <FeatureRequestBoard
         v-if="currentTab === 'suggestions'"
@@ -138,13 +137,15 @@ watch(
       />
       <JuryReviewBoard
         v-if="currentTab === 'jury'"
+        :key="currentUser?.id || 'guest'"
         :isLoggedIn="Boolean(currentUser)"
         :canPermanentlyReject="adminCapabilities.can_permanently_reject === true"
         :isSuperAdmin="adminCapabilities.is_super_admin === true"
       />
       
       <UserProfile 
-        v-if="currentTab === 'profile'" 
+        v-if="currentTab === 'profile'"
+        :key="currentUser?.id || 'guest'"
         :profileData="userProfile" 
         :adminCapabilities="adminCapabilities"
         @refresh-data="emit('refresh-profile')" 

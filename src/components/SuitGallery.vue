@@ -52,7 +52,7 @@ const refreshSuits = async () => {
 }
 
 const refreshGallery = async () => {
-  emit('refresh-catalog')
+  emit('refresh-catalog', { immediate: true })
   await refreshSuits()
 }
 
@@ -70,12 +70,15 @@ const togglePart = (partId) => {
   }
 }
 
-// ====== 🌟 新增：确认并保存修改 ======
+// ====== 🌟 新增：确认并保存修改（已登录走悲观云端保存，防止失败分叉） ======
 const confirmSuitChanges = () => {
-  emit('update:ownedIds', localOwnedIds.value)
-  if (props.isLoggedIn) emit('save-cloud')
+  const nextIds = [...localOwnedIds.value]
+  if (props.isLoggedIn) {
+    emit('save-cloud', { mode: 'replace', ids: nextIds })
+  } else {
+    emit('update:ownedIds', nextIds)
+  }
   selectedSuit.value = null // 关闭弹窗
-  // 这里可以加一个轻提示
 }
 
 // ====== 引擎 1：动态聚合出所有套装 ======
@@ -106,10 +109,12 @@ const allSuits = computed(() => {
     }
   })
 
+  const ownedSet = new Set(props.ownedIds)
+
   return Array.from(suitMap.values()).map(suit => {
     const parts = suit.parts
     const partIds = parts.map(p => p.id)
-    const ownedCount = partIds.filter(id => props.ownedIds.includes(id)).length
+    const ownedCount = partIds.filter(id => ownedSet.has(id)).length
     const total = parts.length
     return {
       id: suit.id,
@@ -146,12 +151,13 @@ const paginatedSuits = computed(() => {
 
 // ====== AI 扫描与批量导入 ======
 const compressImage = (file) => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.readAsDataURL(file)
+    reader.onerror = () => reject(new Error('图片读取失败，请重新选择有效图片'))
+    reader.onabort = () => reject(new Error('图片读取已取消'))
     reader.onload = (e) => {
       const img = new Image()
-      img.src = e.target.result
+      img.onerror = () => reject(new Error('图片格式损坏或不受支持'))
       img.onload = () => {
         const canvas = document.createElement('canvas')
         const MAX_WIDTH = 800
@@ -167,26 +173,26 @@ const compressImage = (file) => {
         ctx.drawImage(img, 0, 0, width, height)
         resolve(canvas.toDataURL('image/jpeg', 0.7))
       }
+      img.src = e.target.result
     }
+    reader.readAsDataURL(file)
   })
 }
 
 const onFileChange = async (event) => {
   const file = event.target.files[0]
   if (!file) return
-  isRecognizing.value = true 
+  isRecognizing.value = true
   try {
     const compressedBase64 = await compressImage(file)
     const data = await contributionService.recognizeImage(compressedBase64, 'suit')
-    importText.value = data.names
-    if (error) throw error
-    importText.value = data.names
+    importText.value = data?.names || ''
     handleSuitImport()
   } catch (err) {
     alert(`识别失败: ${err.message}`)
   } finally {
     isRecognizing.value = false
-    event.target.value = '' 
+    event.target.value = ''
   }
 }
 
@@ -215,9 +221,12 @@ const handleSuitImport = () => {
   })
 
   if (addedCount > 0) {
-    emit('update:ownedIds', updatedOwnedIds)
-    if (props.isLoggedIn) emit('save-cloud', { mode: 'merge', ids: updatedOwnedIds })
-    alert(`✨ 琉璃共鸣！成功录入了 ${addedCount} 个套装部件！`)
+    if (props.isLoggedIn) {
+      emit('save-cloud', { mode: 'merge', ids: updatedOwnedIds })
+    } else {
+      emit('update:ownedIds', updatedOwnedIds)
+    }
+    alert(`✨ 琉璃共鸣！已提交录入 ${addedCount} 个套装部件！`)
   } else if (noPartSuits.length > 0) {
     alert(`⚠️ 以下套装已收录，但暂无部件数据，暂时无法一键集齐：\n${noPartSuits.join('、')}`)
   } else if (notFound.length === 0) {
@@ -240,8 +249,11 @@ const unlockSingleSuit = (suit) => {
   suit.partIds.forEach(id => {
     if (!updatedOwnedIds.includes(id)) updatedOwnedIds.push(id)
   })
-  emit('update:ownedIds', updatedOwnedIds)
-  if (props.isLoggedIn) emit('save-cloud', { mode: 'merge', ids: updatedOwnedIds })
+  if (props.isLoggedIn) {
+    emit('save-cloud', { mode: 'merge', ids: updatedOwnedIds })
+  } else {
+    emit('update:ownedIds', updatedOwnedIds)
+  }
 }
 
 const submitMissingSuits = async (namesArray) => {

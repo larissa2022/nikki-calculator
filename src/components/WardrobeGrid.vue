@@ -59,8 +59,8 @@ const filteredClothes = computed(() => {
 
     // 搜索词匹配（名字或编号）
     if (searchStr && !(
-      c.name.toLowerCase().includes(searchStr) || 
-      (c.game_id && c.game_id.toLowerCase().includes(searchStr))
+      String(c.name || '').toLowerCase().includes(searchStr) ||
+      (c.game_id && String(c.game_id).toLowerCase().includes(searchStr))
     )) return false;
 
     return true;
@@ -106,19 +106,26 @@ const paginatedClothes = computed(() => {
 const confirmRemove = (item) => {
   if (confirm(`确定要移除【${item.name}】吗？`)) {
     const updated = props.ownedIds.filter(id => id !== item.id)
-    emit('update:ownedIds', updated)
-    if (props.isLoggedIn) emit('save-cloud')
+    if (props.isLoggedIn) {
+      emit('save-cloud', { mode: 'replace', ids: updated })
+    } else {
+      emit('update:ownedIds', updated)
+    }
   }
 }
 
 const batchDelete = () => {
   if (selectedIds.value.length === 0) return
   if (confirm(`确认移除选中的 ${selectedIds.value.length} 件服装？`)) {
-    const updated = props.ownedIds.filter(id => !selectedIds.value.includes(id))
-    emit('update:ownedIds', updated)
+    const selectedSet = new Set(selectedIds.value)
+    const updated = props.ownedIds.filter(id => !selectedSet.has(id))
     selectedIds.value = []
     isSelectMode.value = false
-    if (props.isLoggedIn) emit('save-cloud')
+    if (props.isLoggedIn) {
+      emit('save-cloud', { mode: 'replace', ids: updated })
+    } else {
+      emit('update:ownedIds', updated)
+    }
   }
 }
 </script>

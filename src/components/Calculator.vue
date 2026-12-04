@@ -5,6 +5,7 @@ import {
   resolveCalculatorState,
   selectCalculatorClothes
 } from '../utils/calculatorState'
+import { calculateBestOutfit } from '../utils/outfitCalculator'
 
 // 1. 接收从 App.vue (父组件) 传过来的数据
 const props = defineProps({
@@ -79,7 +80,6 @@ const outfitResult = computed(() => {
   
   const themeWeights = currentStage.weights
 
-  // 算法优化：将数组转为 Set，底层使用哈希映射，实现 O(1) 极速查找
   const availableClothes = selectCalculatorClothes({
     wardrobe: props.wardrobe,
     ownedIds: props.ownedIds,
@@ -87,84 +87,7 @@ const outfitResult = computed(() => {
     calculatorState: calculatorState.value
   })
 
-  if (availableClothes.length === 0) {
-    return { items: [], totalScore: 0, penaltyRate: 100, accCount: 0 }
-  }
-
-  // 计算每件衣服的加权分数
-  const scoredClothes = availableClothes.map(clothes => {
-    let score = 0
-    const s = clothes.scores || {}
-    score += (s.simple || 0) * (themeWeights.simple || 0)
-    score += (s.gorgeous || 0) * (themeWeights.gorgeous || 0)
-    score += (s.cute || 0) * (themeWeights.cute || 0)
-    score += (s.mature || 0) * (themeWeights.mature || 0)
-    score += (s.active || 0) * (themeWeights.active || 0)
-    score += (s.elegant || 0) * (themeWeights.elegant || 0)
-    score += (s.pure || 0) * (themeWeights.pure || 0)
-    score += (s.sexy || 0) * (themeWeights.sexy || 0)
-    score += (s.cool || 0) * (themeWeights.cool || 0)
-    score += (s.warm || 0) * (themeWeights.warm || 0)
-    return { ...clothes, finalScore: Math.round(score) }
-  })
-
-  // 选出每个部位的最高分
-  const bestPerCategory = new Map()
-  scoredClothes.forEach(item => {
-    const existing = bestPerCategory.get(item.category)
-    if (!existing || existing.finalScore < item.finalScore) {
-      bestPerCategory.set(item.category, item)
-    }
-  })
-
-  // 处理连衣裙 vs 上下装互斥逻辑
-  const dress = bestPerCategory.get('连衣裙')
-  const top = bestPerCategory.get('上衣') || bestPerCategory.get('上装') 
-  const bottom = bestPerCategory.get('下装')
-  const dressScore = dress ? dress.finalScore : 0
-  const topBottomScore = (top ? top.finalScore : 0) + (bottom ? bottom.finalScore : 0)
-
-  if (dressScore > topBottomScore) {
-    if (top) bestPerCategory.delete(top.category)
-    if (bottom) bestPerCategory.delete(bottom.category)
-  } else {
-    if (dress) bestPerCategory.delete('连衣裙')
-  }
-
-  // 饰品惩罚逻辑分离
-  const baseItems = []
-  const accItems = []
-  bestPerCategory.forEach(item => {
-    if (item.category.includes('饰品')) accItems.push(item)
-    else baseItems.push(item)
-  })
-
-  accItems.sort((a, b) => b.finalScore - a.finalScore)
-  const selectedAccs = []
-  let maxAccTotal = 0
-  let currentPenalty = 1.0
-
-  for (let i = 0; i < accItems.length; i++) {
-    const item = accItems[i]
-    const nextCount = selectedAccs.length + 1
-    const nextPenalty = nextCount <= 3 ? 1.0 : Math.max(0.2, 1.0 - (nextCount - 3) * 0.05)
-    const sumWithoutPenalty = selectedAccs.reduce((sum, a) => sum + a.finalScore, 0) + item.finalScore
-    const nextAccTotal = sumWithoutPenalty * nextPenalty
-
-    if (nextAccTotal > maxAccTotal || nextCount <= 3) {
-      selectedAccs.push({ ...item, isAcc: true })
-      maxAccTotal = nextAccTotal
-      currentPenalty = nextPenalty
-    } else { break }
-  }
-
-  baseItems.sort((a, b) => b.finalScore - a.finalScore)
-  return {
-    items: [...baseItems, ...selectedAccs],
-    totalScore: Math.round(baseItems.reduce((sum, item) => sum + item.finalScore, 0) + maxAccTotal),
-    penaltyRate: Math.round(currentPenalty * 100),
-    accCount: selectedAccs.length
-  }
+  return calculateBestOutfit(availableClothes, themeWeights)
 })
 </script>
 

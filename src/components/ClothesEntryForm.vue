@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, onBeforeUnmount } from 'vue'
 import { FULL_CATEGORIES, ATTRIBUTE_PAIRS } from '../utils/gameConstants'
 // 直接复用你已经写好的计分引擎里的评级
 import { GRADE_OPTIONS } from '../composables/useScoreEngine' 
@@ -25,6 +25,20 @@ const props = defineProps({
 const emit = defineEmits(['update:suitSearchText', 'submit', 'create-suit', 'validation-error'])
 
 const isSuitDropdownOpen = ref(false)
+let suitBlurTimer = null
+const handleSuitBlur = () => {
+  if (suitBlurTimer) clearTimeout(suitBlurTimer)
+  suitBlurTimer = setTimeout(() => {
+    suitBlurTimer = null
+    isSuitDropdownOpen.value = false
+  }, 200)
+}
+onBeforeUnmount(() => {
+  if (suitBlurTimer) {
+    clearTimeout(suitBlurTimer)
+    suitBlurTimer = null
+  }
+})
 const explicitNoSuit = ref(false)
 const explicitPendingReview = ref(false)
 const isReadonly = field => props.readonlyFields.includes(field)
@@ -182,7 +196,7 @@ const handleSubmit = () => {
             :value="suitInputValue"
             @input="handleSuitInput($event.target.value)"
             @focus="!isReadonly('suit') && (isSuitDropdownOpen = true)"
-            @blur="setTimeout(() => isSuitDropdownOpen = false, 200)"
+            @blur="handleSuitBlur"
             @keydown.escape="isSuitDropdownOpen = false"
             placeholder="🔍 搜索已有套装、输入新套装名，或选择套装状态"
             class="search-input"
