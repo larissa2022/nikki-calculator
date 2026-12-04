@@ -415,7 +415,8 @@ watch(
       </nav>
     </footer>
 
-    <!-- 移动端底部固定 4 主 Tab 导航栏（适配 iOS 底部安全区） -->
+    <!-- 移动端底部固定 4 主 Tab 导航栏（Teleport 到 body，杜绝祖先 backdrop-filter / transform 破坏 fixed 定位；适配 iOS 底部安全区） -->
+    <Teleport to="body">
     <nav class="mobile-bottom-nav" aria-label="底部主导航">
       <button
         v-for="item in PRIMARY_NAV_ITEMS"
@@ -434,6 +435,7 @@ watch(
         <span class="mobile-nav-label">{{ item.label }}</span>
       </button>
     </nav>
+    </Teleport>
   </div>
 </template>
 
@@ -651,10 +653,37 @@ watch(
 
 @media (max-width: 767px) {
   .shell-header { margin-bottom: 8px; }
-  .shell-topbar { min-height: 44px; max-height: 52px; padding-bottom: 6px; }
+  .shell-topbar { min-height: 40px; max-height: 48px; padding-bottom: 6px; }
   .brand-title { font-size: 16px; }
+  .brand-mark { font-size: 16px; }
   .desktop-primary-nav { display: none; }
   .site-footer { display: none; }
+
+  .grant-banner,
+  .loading-state,
+  .cloud-save-notice { margin-bottom: 8px; padding: 8px 12px; font-size: 12px; }
+
+  /* 衣柜分段条：压缩高度，把首屏留给卡片 */
+  .segmented-bar { gap: 4px; padding: 3px; margin-bottom: 8px; border-radius: var(--nk-radius-pill); }
+  .segmented-btn { min-height: 34px; padding: 6px 4px; font-size: 13px; border-radius: var(--nk-radius-pill); }
+
+  /* 社区 / 我的：一屏装下 */
+  .hub-section { gap: 10px; }
+  .hub-intro { padding: 0 2px; }
+  .hub-intro h2 { font-size: 16px; margin-bottom: 2px; }
+  .hub-intro p { font-size: 12px; line-height: 1.5; }
+  .hub-grid { gap: 8px; }
+  .hub-card { gap: 10px; padding: 10px 12px; min-height: 56px; }
+  .hub-card__icon { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .hub-card__body strong { font-size: 14px; }
+  .hub-card__body small { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-hero-card { padding: 12px; gap: 10px; }
+  .me-avatar { width: 40px; height: 40px; font-size: 20px; }
+  .me-hero-card p { line-height: 1.45; }
+  .me-hero-btn { padding: 8px 12px; font-size: 12px; }
+
+  .subpage-bar { margin-bottom: 8px; padding: 4px 8px; }
+  .subpage-back { min-height: 34px; padding: 4px 10px; }
 
   .mobile-bottom-nav {
     position: fixed;
@@ -664,12 +693,18 @@ watch(
     z-index: 900;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    min-height: var(--nk-bottom-nav-height);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255, 255, 255, 0.96);
+    align-items: stretch;
+    box-sizing: border-box;
+    height: calc(var(--nk-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 255, 255, 0.97);
+    -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
     border-top: 1px solid #fce7f3;
     box-shadow: 0 -4px 16px rgba(219, 39, 119, 0.08);
+    transform: translateZ(0);
+    -webkit-user-select: none;
+    user-select: none;
   }
   .mobile-nav-item {
     display: flex;
@@ -682,15 +717,17 @@ watch(
     background: transparent;
     color: var(--nk-text-soft);
     font-size: 11px;
+    line-height: 1.2;
     font-weight: 800;
     cursor: pointer;
     padding: 2px 0;
+    touch-action: manipulation;
     transition: color 0.2s;
   }
   .mobile-nav-icon {
     display: grid;
     place-items: center;
-    width: 44px;
+    width: 48px;
     height: 28px;
     border-radius: var(--nk-radius-pill);
     transition: background 0.25s var(--nk-ease), transform 0.2s var(--nk-ease), box-shadow 0.25s;

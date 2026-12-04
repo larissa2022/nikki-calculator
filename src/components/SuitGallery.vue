@@ -566,19 +566,29 @@ const submitMissingSuits = async (namesArray) => {
    ========================================== */
 @media (max-width: 768px) {
   .suit-gallery { padding: 0; }
-  .gallery-header-row { gap: 10px; margin-bottom: 14px; }
-  .header-controls { width: 100%; gap: 8px; }
-  .filter-tabs { flex: 1; }
-  .filter-tabs button { flex: 1; min-height: 36px; }
-  .search-box { width: 100%; font-size: 14px; min-height: 38px; }
+  /* 分段条已标明“套装图鉴”，手机端隐藏重复标题，控制区压缩为两行 */
+  .batch-import-collapsible { margin-bottom: 8px; }
+  .batch-toggle-btn { min-height: 38px; padding: 8px 12px; font-size: 12.5px; }
+  .gallery-header-row { gap: 6px; margin-bottom: 8px; }
+  .gallery-header-row h3 { display: none; }
+  .header-controls { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .search-box { grid-column: 1; grid-row: 1; width: 100%; font-size: 16px; min-height: 36px; padding: 6px 12px; }
   .search-box:focus { width: 100%; border-color: var(--nk-pink-400, #f08ab4); box-shadow: var(--nk-glow); }
-  .btn-refresh { min-height: 36px; }
-  .suit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .suit-card { padding: 12px; border-color: var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-md, 14px); }
+  .btn-refresh { grid-column: 2; grid-row: 1; min-height: 36px; padding: 6px 12px; }
+  .filter-tabs { grid-column: 1 / -1; grid-row: 2; padding: 3px; border-radius: 999px; }
+  .filter-tabs button { flex: 1; min-height: 32px; padding: 4px 8px; border-radius: 999px; }
+  .suit-top-pager { margin-bottom: 6px; }
+  .suit-inline-pager button { width: 34px; height: 34px; }
+  .suit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; touch-action: pan-y; }
+  .suit-card { padding: 10px; gap: 6px; border-color: var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-md, 14px); }
+  .suit-card:hover { transform: none; }
+  .suit-card:active { transform: scale(0.98); }
   .suit-name { font-size: 13px; color: var(--nk-text-strong, #3b3340); }
-  .btn-unlock { min-height: 36px; }
-  .detail-modal { width: 94% !important; max-width: none; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 20px; }
+  .btn-unlock, .no-parts-note { min-height: 32px; padding: 5px; }
+  .empty-state { grid-column: 1 / -1; padding: 20px 0; }
+  .detail-modal { width: 94% !important; max-width: none; max-height: 82dvh; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 20px; }
   .parts-list { grid-template-columns: 1fr; gap: 8px; }
-  .page-btn { min-height: 40px; padding: 8px 16px; }
+  .pagination { gap: 12px; margin-top: 12px; }
+  .page-btn { min-height: 36px; padding: 6px 14px; }
 }
 </style>

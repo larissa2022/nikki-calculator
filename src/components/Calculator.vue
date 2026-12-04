@@ -245,4 +245,28 @@ const displayedOutfitItems = computed(() => {
 
 /* 复制失败柔和提示 */
 .copy-toast { position: fixed; left: 50%; bottom: calc(var(--nk-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: var(--nk-radius-pill); background: rgba(59, 51, 64, 0.92); color: #fff; font-size: 13px; font-weight: 700; text-align: center; box-shadow: var(--nk-shadow-soft); z-index: 1000; }
+
+/* 手机端紧凑密度：主题选择 + 分数 + 分组切换 + 基础部件尽量一屏呈现 */
+@media (max-width: 767px) {
+  .control-panel, .result-panel { border-radius: var(--nk-radius-md); margin-bottom: 8px; }
+  .control-panel { padding: 6px 6px 6px 12px; gap: 8px; }
+  .control-panel label { font-size: 12px; }
+  /* 16px 避免 iOS Safari 聚焦时自动放大页面 */
+  .control-panel select { min-height: 40px; font-size: 16px; padding: 6px 12px; }
+  .result-panel { padding: 10px; }
+  .calculator-state { padding: 18px 14px; border-radius: var(--nk-radius-md); }
+  .calculator-state strong { font-size: 16px; }
+  .score-board { padding: 8px 12px; margin-bottom: 8px; align-items: center; }
+  .huge-score { font-size: 28px; }
+  .label { font-size: 11px; }
+  .acc-info { font-size: 13px; }
+  .outfit-filter-bar { gap: 4px; padding: 3px; margin-bottom: 8px; }
+  .outfit-filter-btn { min-height: 32px; font-size: 12px; }
+  .item-list { gap: 5px; }
+  .item-card { min-height: 42px; padding: 4px 4px 4px 10px; }
+  .item-category { width: 52px; font-size: 11.5px; }
+  .item-name { font-size: 13.5px; }
+  .item-score { font-size: 14px; padding-right: 4px; }
+  .btn-copy { min-width: 32px; min-height: 32px; }
+}
 </style>

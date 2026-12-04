@@ -87,14 +87,21 @@ body {
   .root-wrapper {
     padding: 0;
     background-image: none;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
+  /* 关键：移动端必须移除 backdrop-filter，否则会形成 containing block，
+     导致内部 position: fixed 的底部导航被锁在文档底端而非视口底端 */
   .app-container {
     min-height: 100vh;
+    min-height: 100dvh;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-radius: 0;
     border: none;
     box-shadow: none;
     background: var(--nk-bg);
-    padding: 10px 12px calc(var(--nk-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 18px);
+    padding: 8px 12px calc(var(--nk-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 14px);
   }
 }
 

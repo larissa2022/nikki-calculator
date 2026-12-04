@@ -147,20 +147,22 @@ const batchDelete = () => {
       <div class="stat-card">
         <div class="stat-info">
           <span class="stat-label">{{ activeCategory === '全部' ? '总收集' : activeCategory }}</span>
-          <span class="stat-value">{{ collectionStats.owned }}/{{ collectionStats.total }}</span>
+          <span class="stat-value">
+            {{ collectionStats.owned }}/{{ collectionStats.total }}
+            <span class="percent-tag">{{ collectionStats.percent }}%</span>
+          </span>
         </div>
-        <div class="progress-container">
+        <div class="progress-container" role="progressbar" :aria-valuenow="collectionStats.percent" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-bar" :style="{ width: collectionStats.percent + '%' }"></div>
-          <span class="percent-tag">{{ collectionStats.percent }}%</span>
         </div>
       </div>
       
       <div class="header-tools">
         <div class="mini-search">
-          <input type="text" v-model="searchQuery" placeholder="搜索..." />
+          <input type="text" v-model="searchQuery" placeholder="搜索名称或编号" enterkeyhint="search" />
         </div>
         <button 
-          class="btn btn-sm rounded-full transition-all shadow-sm font-bold"
+          class="btn btn-sm rounded-full transition-all shadow-sm font-bold batch-toggle"
           :class="isSelectMode ? 'btn-primary' : 'btn-outline btn-secondary'"
           @click="isSelectMode = !isSelectMode"
         >
@@ -182,7 +184,7 @@ const batchDelete = () => {
     </div>
     
     <div class="top-pager-bar" v-if="totalPages > 1">
-      <span class="pager-hint">左右滑或点按钮切页</span>
+      <span class="pager-hint">共 {{ filteredClothes.length }} 件 · 左右滑动切页</span>
       <div class="inline-pager">
         <button type="button" :disabled="currentPage === 1" @click="goPrevPage" aria-label="上一页">‹</button>
         <span>{{ currentPage }} / {{ totalPages }}</span>
@@ -281,7 +283,7 @@ const batchDelete = () => {
 
 .progress-container { height: 12px; background: var(--nk-pink-50, #fff7fa); border-radius: 999px; position: relative; overflow: hidden; border: 1px solid var(--nk-pink-200, #fbd5e5); }
 .progress-bar { height: 100%; background: var(--nk-gradient, linear-gradient(90deg, #f08ab4 0%, #db2777 100%)); transition: width 0.5s var(--nk-ease, ease); }
-.percent-tag { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 9px; color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.18); }
+.percent-tag { margin-left: 4px; font-size: 11px; color: var(--nk-primary, #db2777); font-weight: 900; font-family: inherit; }
 
 /* ==========================================
    🛠️ 2. 工具栏与纯净导航条
@@ -336,10 +338,25 @@ const batchDelete = () => {
 .batch-bar-overlay { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
 @media (max-width: 767px) {
-  .stat-card { max-width: none; }
-  .header-tools { width: 100%; }
+  /* 顶部控制区紧凑化：统计浓缩为一行薄状态条 + 一行搜索/批量 */
+  .collection-header { gap: 6px; margin-bottom: 8px; }
+  .stat-card { flex: 1 1 100%; max-width: none; padding: 0 2px; background: transparent; border: 0; box-shadow: none; border-radius: 0; display: flex; align-items: center; gap: 8px; }
+  .stat-info { margin-bottom: 0; gap: 6px; flex-shrink: 0; align-items: baseline; }
+  .stat-label, .stat-value { font-size: 12px; }
+  .progress-container { flex: 1; height: 6px; border: 0; background: var(--nk-pink-100, #ffeaf2); }
+  .header-tools { width: 100%; gap: 6px; }
   .mini-search { max-width: none; }
-  .mini-search input { font-size: 14px; }
-  .grid-wrapper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mini-search input { font-size: 16px; min-height: 36px; padding: 6px 12px; }
+  .batch-toggle { min-height: 36px; height: 36px; padding: 0 12px; flex-shrink: 0; }
+  .category-strip { gap: 5px; padding-bottom: 6px; margin: 0 -12px 8px; padding-left: 12px; padding-right: 12px; scroll-padding-left: 12px; }
+  .nav-pill { padding: 5px 12px; min-height: 30px; }
+  .top-pager-bar { margin-bottom: 6px; }
+  .inline-pager button { width: 34px; height: 34px; }
+  .grid-wrapper { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; touch-action: pan-y; }
+  .inner-box { min-height: 58px; padding: 6px 8px; }
+  .name-text { font-size: 12.5px; }
+  .btn-close-x { padding: 4px 6px; margin: -4px -6px -4px 0; }
+  .simple-pager { margin-top: 10px; }
+  .empty-holder { padding: 24px 0; text-align: center; color: var(--nk-text-soft, #8a8091); font-size: 13px; }
 }
 </style>
