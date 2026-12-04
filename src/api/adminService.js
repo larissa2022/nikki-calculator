@@ -2,7 +2,25 @@
 import { supabase } from './supabase'
 import { getRoleKey, getRoleLevel, getRoleUpdatePayload } from '../utils/roles'
 
-const chunkArray = (items, size = 100) => {
+const ADMIN_PAGE_SIZE = 1000
+
+const fetchAllPaginated = async (buildQuery) => {
+    const rows = []
+    let from = 0
+
+    while (true) {
+        const { data, error } = await buildQuery(from, from + ADMIN_PAGE_SIZE - 1)
+        if (error) throw error
+        const page = data || []
+        rows.push(...page)
+        if (page.length < ADMIN_PAGE_SIZE) break
+        from += ADMIN_PAGE_SIZE
+    }
+
+    return rows
+}
+
+const chunkArray = (items, size = 40) => {
     const chunks = []
     for (let i = 0; i < items.length; i += size) {
         chunks.push(items.slice(i, i + size))
@@ -23,13 +41,15 @@ const fetchExistingClothesForPending = async (pendingClothes) => {
 
     const rows = []
     for (const chunk of chunkArray(gameIds)) {
-        const { data, error } = await supabase
-            .from('clothes')
-            .select('id,name,category,game_id')
-            .in('game_id', chunk)
-
-        if (error) throw error
-        rows.push(...(data || []))
+        const chunkRows = await fetchAllPaginated((from, to) => (
+            supabase
+                .from('clothes')
+                .select('id,name,category,game_id')
+                .in('game_id', chunk)
+                .order('id', { ascending: true })
+                .range(from, to)
+        ))
+        rows.push(...chunkRows)
     }
 
     return rows
@@ -95,25 +115,37 @@ export const adminService = {
         return { userId: user.id, role: getRoleKey(profile), roleLevel: getRoleLevel(profile) };
     },
 
-    // 2. 获取审核大盘数据 (散件、套装、贡献度统计)
+    // 2. 获取审核大盘数据 (散件、套装、贡献度统计；全部分页读取并显式检查错误)
     async getPendingData() {
-        const [clothesRes, suitsRes, contribRes] = await Promise.all([
-            supabase.from('pending_clothes').select('*, suits(name)').eq('status', 'pending').order('id', { ascending: false }),
+        const [pendingClothes, suitsRes, approvedContribRows] = await Promise.all([
+            fetchAllPaginated((from, to) => (
+                supabase
+                    .from('pending_clothes')
+                    .select('*, suits(name)')
+                    .eq('status', 'pending')
+                    .order('id', { ascending: false })
+                    .range(from, to)
+            )),
             supabase.rpc('list_pending_suits_for_review'),
-            supabase.from('pending_clothes').select('submitted_by').eq('status', 'approved')
+            fetchAllPaginated((from, to) => (
+                supabase
+                    .from('pending_clothes')
+                    .select('submitted_by')
+                    .eq('status', 'approved')
+                    .order('id', { ascending: true })
+                    .range(from, to)
+            ))
         ]);
 
         if (suitsRes.error) throw new Error('获取套装审核队列失败: ' + suitsRes.error.message)
 
-        // 🌟 修复：取代原先脆弱的可选链操作，使用前置结构判断
         const countsMap = {};
-        if (contribRes.data && Array.isArray(contribRes.data)) {
-            contribRes.data.forEach(row => {
+        if (Array.isArray(approvedContribRows)) {
+            approvedContribRows.forEach(row => {
                 if (row.submitted_by) countsMap[row.submitted_by] = (countsMap[row.submitted_by] || 0) + 1;
             });
         }
 
-        const pendingClothes = clothesRes.data || []
         const existingClothes = await fetchExistingClothesForPending(pendingClothes).catch(err => {
             console.error('获取正式库重复项失败:', err)
             return []
@@ -127,10 +159,17 @@ export const adminService = {
         };
     },
 
-    // 3. 获取全站玩家档案 (仅限超管)
+    // 3. 获取全站玩家档案 (仅限超管；分页读取并检查错误)
     async getAllUsers(countsMap) {
-        const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-        return (data || []).map(u => ({
+        const data = await fetchAllPaginated((from, to) => (
+            supabase
+                .from('profiles')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .range(from, to)
+        ));
+        return data.map(u => ({
             ...u,
             role: getRoleKey(u),
             role_level: getRoleLevel(u),

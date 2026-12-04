@@ -8,11 +8,10 @@ import MainView from './views/MainView.vue'
 import AdminView from './views/AdminView.vue'
 import LowRiskAdminView from './views/LowRiskAdminView.vue'
 
-// 🌟 1. 核心修复：在这里把 userProfile 提取出来
-const { currentUser, userProfile, adminCapabilities, isAdmin, isAuthInitialized, userQuota, initAuth, fetchProfile } = useAuth()
-const { fullWardrobeData, myWardrobeIds, wardrobeSyncStatus, stagesData, isLoading, loadingDebugMessage, loadData, syncWardrobeFromCloud, resetWardrobeSession, saveWardrobeToCloud } = useWardrobe()
+const { currentUser, userProfile, adminCapabilities, isAdmin, isAuthInitialized, initAuth, fetchProfile } = useAuth()
+const { fullWardrobeData, myWardrobeIds, wardrobeSyncStatus, stagesData, isLoading, loadingDebugMessage, loadData, syncWardrobeFromCloud, resetWardrobeSession, saveWardrobeToCloud, FORCE_REFRESH_MIN_INTERVAL_MS } = useWardrobe()
 
-const currentMode = ref('main') 
+const currentMode = ref('main')
 const isAuthModalOpen = ref(false)
 const cloudSaveNotice = ref(null)
 let cloudSaveNoticeSequence = 0
@@ -25,9 +24,11 @@ const showCloudSaveNotice = (type, message) => {
   }, 5000)
 }
 
-watch(currentUser, (newUser, previousUser) => {
-  if (newUser?.id !== previousUser?.id) currentMode.value = 'main'
-  if (newUser) syncWardrobeFromCloud(newUser.id)
+// 只监听用户 ID 变化，避免切回标签页或 Token 自动刷新导致同账号衣柜被清空重拉
+watch(() => currentUser.value?.id || null, (newUserId, previousUserId) => {
+  if (newUserId === previousUserId) return
+  currentMode.value = 'main'
+  if (newUserId) syncWardrobeFromCloud(newUserId)
   else resetWardrobeSession()
 }, { flush: 'sync' })
 
@@ -39,15 +40,16 @@ onMounted(() => {
 const handleSaveCloud = async (payload = {}) => {
   try {
     await saveWardrobeToCloud(currentUser.value?.id, payload.ids || null, { mode: payload.mode || 'replace' })
-    showCloudSaveNotice('success', '录入成功，数据已同步至云端。')
+    showCloudSaveNotice('success', '保存成功，衣柜数据已同步至云端。')
   } catch (err) {
     showCloudSaveNotice('error', `保存失败：${err.message}`)
   }
 }
 
-const handleRefreshCatalog = async () => {
-  await loadData({ force: true })
-  if (currentUser.value) {
+const handleRefreshCatalog = async (options = {}) => {
+  const minIntervalMs = options?.immediate ? 0 : FORCE_REFRESH_MIN_INTERVAL_MS
+  await loadData({ force: true, minIntervalMs })
+  if (currentUser.value && options?.immediate) {
     await syncWardrobeFromCloud(currentUser.value.id)
   }
 }
@@ -70,7 +72,6 @@ const handleProfileUpdated = (updatedProfile) => {
     
     <AdminView
       v-if="currentMode === 'admin' && adminCapabilities.is_super_admin"
-      :fullWardrobeData="fullWardrobeData"
       @back-to-main="currentMode = 'main'" 
     />
 
@@ -87,7 +88,6 @@ const handleProfileUpdated = (updatedProfile) => {
       :userProfile="userProfile" 
       :isAdmin="isAdmin"
       :adminCapabilities="adminCapabilities"
-      :userQuota="userQuota"
       :fullWardrobeData="fullWardrobeData"
       :myWardrobeIds="myWardrobeIds"
       :wardrobeSyncStatus="wardrobeSyncStatus"

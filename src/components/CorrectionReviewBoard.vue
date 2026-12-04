@@ -7,6 +7,7 @@ import {
   isCorrectionResultUncertain,
   reviewCorrectionRequest
 } from '../api/correctionService'
+import { createCorrectionEvidenceSignedUrl } from '../api/correctionEvidenceService'
 import {
   buildCorrectionAcceptedValue,
   createCorrectionReviewDraft,
@@ -29,9 +30,29 @@ const notice = ref(null)
 const confirmation = ref(null)
 const activeRequestId = ref('')
 const formErrors = ref({})
+const evidenceUrls = ref({})
+const evidenceFailures = ref({})
 const requestGate = createCorrectionRequestGate()
 let loadController
 const actionControllers = new Set()
+
+const loadEvidenceUrls = async (rows, { force = false } = {}) => {
+  const paths = [...new Set(rows.map(item => item.evidenceImagePath).filter(Boolean))]
+  for (const path of paths) {
+    if (!force && evidenceUrls.value[path]) continue
+    try {
+      const url = await createCorrectionEvidenceSignedUrl(supabase, path)
+      evidenceUrls.value = { ...evidenceUrls.value, [path]: url }
+      if (evidenceFailures.value[path]) {
+        const nextFailures = { ...evidenceFailures.value }
+        delete nextFailures[path]
+        evidenceFailures.value = nextFailures
+      }
+    } catch {
+      evidenceFailures.value = { ...evidenceFailures.value, [path]: true }
+    }
+  }
+}
 
 const suitsById = computed(() => new Map(
   props.suitList.map(suit => [String(suit.id), suit])
@@ -60,6 +81,7 @@ const loadQueue = async ({ background = false } = {}) => {
     if (!requestGate.isCurrent(requestId)) return
     items.value = rows
     initializeDrafts(rows)
+    void loadEvidenceUrls(rows, { force: true })
   } catch (error) {
     if (controller.signal.aborted || !requestGate.isCurrent(requestId)) return
     console.error('加载图鉴报错处理队列失败:', error)
@@ -276,6 +298,30 @@ onBeforeUnmount(() => {
         {{ item.reason }}
       </div>
 
+      <div v-if="item.evidenceImagePath" class="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+        <div class="mb-2 flex items-center justify-between text-xs font-black text-slate-500">
+          <span>游戏图鉴证据截图</span>
+          <a
+            v-if="evidenceUrls[item.evidenceImagePath]"
+            :href="evidenceUrls[item.evidenceImagePath]"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-purple-600 underline"
+          >查看大图</a>
+        </div>
+        <img
+          v-if="evidenceUrls[item.evidenceImagePath]"
+          :src="evidenceUrls[item.evidenceImagePath]"
+          alt="图鉴报错证据图片"
+          class="max-h-72 w-full rounded-lg border border-slate-200 bg-white object-contain"
+        />
+        <div v-else-if="evidenceFailures[item.evidenceImagePath]" class="text-xs font-bold text-rose-600">
+          证据图片加载失败
+          <button type="button" class="ml-2 underline" @click="loadEvidenceUrls([item], { force: true })">重试</button>
+        </div>
+        <div v-else class="text-xs font-bold text-slate-400">正在加载证据图片…</div>
+      </div>
+
       <div v-if="item.canReview && item.fieldKey !== 'other'" class="mt-4 rounded-xl border border-purple-100 bg-purple-50/40 p-4">
         <div class="mb-3 text-xs font-black text-purple-600">管理员核对结果</div>
         <input
@@ -305,7 +351,7 @@ onBeforeUnmount(() => {
           <div v-for="pair in ATTRIBUTE_PAIRS" :key="pair.key" class="grid grid-cols-2 gap-2">
             <label v-for="option in pair.options" :key="option.value" class="rounded-lg bg-white p-2 text-xs font-black text-slate-500">
               {{ option.label }}
-              <input v-model.number="drafts[item.requestId].scores[option.value]" type="number" min="0" step="1" class="mt-1 w-full rounded-lg border border-purple-100 px-2 py-1.5 text-sm text-slate-700" />
+              <input v-model.number="drafts[item.requestId].scores[option.value]" type="number" min="0" step="0.5" class="mt-1 w-full rounded-lg border border-purple-100 px-2 py-1.5 text-sm text-slate-700" />
             </label>
           </div>
         </div>
