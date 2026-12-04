@@ -1,12 +1,14 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { defineAsyncComponent, ref, onMounted, watch } from 'vue'
 import { useAuth } from './composables/useAuth'
 import { useWardrobe } from './composables/useWardrobe'
 
-import AuthModal from './components/AuthModal.vue'
 import MainView from './views/MainView.vue'
-import AdminView from './views/AdminView.vue'
-import LowRiskAdminView from './views/LowRiskAdminView.vue'
+
+// 非首屏重型视图与弹窗按需懒加载，显著压低移动端首屏 JS 体积
+const AuthModal = defineAsyncComponent(() => import('./components/AuthModal.vue'))
+const AdminView = defineAsyncComponent(() => import('./views/AdminView.vue'))
+const LowRiskAdminView = defineAsyncComponent(() => import('./views/LowRiskAdminView.vue'))
 
 const { currentUser, userProfile, adminCapabilities, isAdmin, isAuthInitialized, initAuth, fetchProfile } = useAuth()
 const { fullWardrobeData, myWardrobeIds, wardrobeSyncStatus, stagesData, isLoading, loadingDebugMessage, loadData, syncWardrobeFromCloud, resetWardrobeSession, saveWardrobeToCloud, FORCE_REFRESH_MIN_INTERVAL_MS } = useWardrobe()
@@ -106,15 +108,3 @@ const handleProfileUpdated = (updatedProfile) => {
     />
     </div>
 </template>
-
-<style>
-/* 🌟 这里只保留全局底色和最基础的排版 */
-body { margin: 0; padding: 0; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background-color: #fdf2f8; background-image: radial-gradient(#fbcfe8 1px, transparent 1px); background-size: 20px 20px; color: #333; }
-.root-wrapper { display: flex; justify-content: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
-.app-container { width: 100%; max-width: 680px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border-radius: 24px; box-shadow: 0 10px 30px rgba(219, 39, 119, 0.1); border: 1px solid rgba(255,255,255,0.6); padding: 30px; margin: 0 auto; box-sizing: border-box; }
-
-@media (max-width: 768px) {
-  .root-wrapper { padding: 10px; }
-  .app-container { padding: 15px; border-radius: 16px; }
-}
-</style>

@@ -520,14 +520,23 @@ const submitMissingSuits = async (namesArray) => {
 .btn-outline:hover { background: #faf5ff; border-color: #a855f7; }
 
 /* ==========================================
-   📱 5. 手机端专属适配策略
+   📱 5. 手机端专属适配策略（对齐全局 Design Tokens）
    ========================================== */
 @media (max-width: 768px) {
-  .suit-gallery { padding: 10px; }
-  .suit-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .suit-card { padding: 12px; }
-  .suit-name { font-size: 13px; }
-  .detail-modal { width: 92% !important; max-width: none; padding: 18px !important; }
+  .suit-gallery { padding: 0; }
+  .gallery-header-row { gap: 10px; margin-bottom: 14px; }
+  .header-controls { width: 100%; gap: 8px; }
+  .filter-tabs { flex: 1; }
+  .filter-tabs button { flex: 1; min-height: 36px; }
+  .search-box { width: 100%; font-size: 14px; min-height: 38px; }
+  .search-box:focus { width: 100%; border-color: var(--nk-pink-400, #f08ab4); box-shadow: var(--nk-glow); }
+  .btn-refresh { min-height: 36px; }
+  .suit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .suit-card { padding: 12px; border-color: var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-md, 14px); }
+  .suit-name { font-size: 13px; color: var(--nk-text-strong, #3b3340); }
+  .btn-unlock { min-height: 36px; }
+  .detail-modal { width: 94% !important; max-width: none; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 20px; }
   .parts-list { grid-template-columns: 1fr; gap: 8px; }
+  .page-btn { min-height: 40px; padding: 8px 16px; }
 }
 </style>

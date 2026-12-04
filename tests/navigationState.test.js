@@ -5,6 +5,7 @@ import test from 'node:test'
 import {
   DEFAULT_MAIN_TAB,
   MAIN_TAB_STORAGE_KEY,
+  getPrimaryNavKey,
   normalizeMainTabForSession,
   readMainTab,
   writeMainTab
@@ -59,6 +60,25 @@ test('关于项目和打赏支持允许未登录访问', () => {
   assert.equal(normalizeMainTabForSession('about', false), 'about')
   assert.equal(normalizeMainTabForSession('donate', false), 'donate')
   assert.equal(normalizeMainTabForSession('suggestions', false), 'suggestions')
+  assert.equal(normalizeMainTabForSession('community', false), 'community')
+  assert.equal(normalizeMainTabForSession('me', false), 'me')
+})
+
+test('4 主 Tab 归属映射覆盖全部子页面', () => {
+  assert.equal(getPrimaryNavKey('calculator'), 'calculator')
+  assert.equal(getPrimaryNavKey('wardrobe'), 'wardrobe')
+  assert.equal(getPrimaryNavKey('import'), 'wardrobe')
+  assert.equal(getPrimaryNavKey('suits'), 'wardrobe')
+  assert.equal(getPrimaryNavKey('community'), 'community')
+  assert.equal(getPrimaryNavKey('jury'), 'community')
+  assert.equal(getPrimaryNavKey('corrections'), 'community')
+  assert.equal(getPrimaryNavKey('leaderboard'), 'community')
+  assert.equal(getPrimaryNavKey('contributors'), 'community')
+  assert.equal(getPrimaryNavKey('suggestions'), 'community')
+  assert.equal(getPrimaryNavKey('me'), 'me')
+  assert.equal(getPrimaryNavKey('profile'), 'me')
+  assert.equal(getPrimaryNavKey('about'), 'me')
+  assert.equal(getPrimaryNavKey('donate'), 'me')
 })
 
 test('打赏页使用裁切二维码且不提供 GitHub 跳转', () => {

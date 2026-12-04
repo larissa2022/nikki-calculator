@@ -1,47 +1,100 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import AuthBar from '../components/AuthBar.vue'
 import Calculator from '../components/Calculator.vue'
-import ImportZone from '../components/ImportZone.vue'
-import WardrobeGrid from '../components/WardrobeGrid.vue'
-import SuitGallery from '../components/SuitGallery.vue'
-import ContributorGallery from '../components/ContributorGallery.vue'
-import PointsLeaderboard from '../components/PointsLeaderboard.vue'
-import CorrectionRequestBoard from '../components/CorrectionRequestBoard.vue'
-import JuryReviewBoard from '../components/JuryReviewBoard.vue'
-import UserProfile from '../components/UserProfile.vue'
-import AboutProject from '../components/AboutProject.vue'
-import DonationSupport from '../components/DonationSupport.vue'
 import HomepageMonthlyThanks from '../components/HomepageMonthlyThanks.vue'
-import FeatureRequestBoard from '../components/FeatureRequestBoard.vue'
-import { normalizeMainTabForSession, readMainTab, writeMainTab } from '../utils/navigationState'
+import {
+  COMMUNITY_SUB_TABS,
+  ME_SUB_TABS,
+  PRIMARY_NAV_ITEMS,
+  WARDROBE_SUB_TABS,
+  getPrimaryNavKey,
+  normalizeMainTabForSession,
+  readMainTab,
+  writeMainTab
+} from '../utils/navigationState'
+
+// 次级业务模块全部按需懒加载，保持移动端首屏极轻
+const ImportZone = defineAsyncComponent(() => import('../components/ImportZone.vue'))
+const WardrobeGrid = defineAsyncComponent(() => import('../components/WardrobeGrid.vue'))
+const SuitGallery = defineAsyncComponent(() => import('../components/SuitGallery.vue'))
+const ContributorGallery = defineAsyncComponent(() => import('../components/ContributorGallery.vue'))
+const PointsLeaderboard = defineAsyncComponent(() => import('../components/PointsLeaderboard.vue'))
+const CorrectionRequestBoard = defineAsyncComponent(() => import('../components/CorrectionRequestBoard.vue'))
+const JuryReviewBoard = defineAsyncComponent(() => import('../components/JuryReviewBoard.vue'))
+const UserProfile = defineAsyncComponent(() => import('../components/UserProfile.vue'))
+const AboutProject = defineAsyncComponent(() => import('../components/AboutProject.vue'))
+const DonationSupport = defineAsyncComponent(() => import('../components/DonationSupport.vue'))
+const FeatureRequestBoard = defineAsyncComponent(() => import('../components/FeatureRequestBoard.vue'))
 
 const props = defineProps({
   currentUser: Object,
   authInitialized: Boolean,
-  userProfile: Object, // 🌟 接收全局档案数据
-  isAdmin: Boolean, 
+  userProfile: Object,
+  isAdmin: Boolean,
   adminCapabilities: { type: Object, default: () => ({}) },
-  fullWardrobeData: Array, 
-  myWardrobeIds: Array, 
+  fullWardrobeData: Array,
+  myWardrobeIds: Array,
   wardrobeSyncStatus: { type: String, default: 'idle' },
-  stagesData: Array, 
+  stagesData: Array,
   isLoading: Boolean,
   loadingDebugMessage: String,
   cloudSaveNotice: Object
 })
 
-const emit = defineEmits(['open-login', 'go-admin', 'update:ownedIds', 'save-cloud', 'refresh-profile', 'profile-updated', 'refresh-catalog', 'retry-wardrobe'])
+const emit = defineEmits([
+  'open-login',
+  'go-admin',
+  'update:ownedIds',
+  'save-cloud',
+  'refresh-profile',
+  'profile-updated',
+  'refresh-catalog',
+  'retry-wardrobe'
+])
+
 const currentTab = ref(normalizeMainTabForSession(
   readMainTab(),
   Boolean(props.currentUser),
   props.authInitialized
 ))
 
+const primaryNav = computed(() => getPrimaryNavKey(currentTab.value))
+const isWardrobeSection = computed(() => primaryNav.value === 'wardrobe')
+const isCommunitySubPage = computed(() => COMMUNITY_SUB_TABS.has(currentTab.value))
+const isMeSubPage = computed(() => ME_SUB_TABS.has(currentTab.value))
+
+const SUB_PAGE_TITLES = {
+  jury: '陪审团',
+  corrections: '图鉴报错',
+  leaderboard: '积分排行',
+  contributors: '贡献名录',
+  suggestions: '优化建议',
+  profile: '个人资料与积分权益',
+  about: '关于项目',
+  donate: '自愿打赏'
+}
+
+const currentSubPageTitle = computed(() => SUB_PAGE_TITLES[currentTab.value] || '')
+const displayUserName = computed(() => props.userProfile?.username || props.currentUser?.email || '未命名玩家')
+
 const switchTab = (tab) => {
   const nextTab = writeMainTab(tab)
   currentTab.value = nextTab
   if (nextTab === 'suits') emit('refresh-catalog')
+}
+
+const openPrimaryNav = (navItem) => {
+  if (navItem.key === 'wardrobe' && isWardrobeSection.value) return
+  switchTab(navItem.defaultTab)
+}
+
+const openCommunityEntry = (tab, requiresAuth = false) => {
+  if (requiresAuth && !props.currentUser) {
+    emit('open-login')
+    return
+  }
+  switchTab(tab)
 }
 
 const handleSignedOut = () => {
@@ -59,33 +112,46 @@ watch(
 
 <template>
   <div class="app-container">
-    <AuthBar 
-      :user="currentUser" 
-      :profile="userProfile" 
-      @open-login="emit('open-login')" 
-      @open-profile="switchTab('profile')"
-      @signed-out="handleSignedOut"
-    />
+    <!-- 顶部极简壳栏：品牌名 + 登录态 -->
+    <header class="shell-header">
+      <div class="shell-topbar">
+        <button type="button" class="brand-title" @click="switchTab('calculator')">
+          <span class="brand-mark" aria-hidden="true">✨</span>
+          <span>奇暖极速搭配器</span>
+        </button>
 
-    <div v-if="adminCapabilities.show_grant_notice" class="mb-4 rounded-xl border border-purple-200 bg-purple-50 p-4 text-sm font-black text-purple-800" role="status">
-      {{ adminCapabilities.term_source === 'monthly' ? '您已自动获得本期社区管理员权限' : (adminCapabilities.term_source === 'legacy_transition' ? '您的旧管理员权限已转换为本期任期' : '您已获得本期社区管理员权限') }}，可在“图鉴管理”中处理低风险审核并参与多人共签。
-    </div>
+        <AuthBar
+          :user="currentUser"
+          :profile="userProfile"
+          @open-login="emit('open-login')"
+          @open-profile="switchTab('profile')"
+          @signed-out="handleSignedOut"
+        />
+      </div>
 
-    <header>
-      <h1>✨ 奇迹暖暖极速搭配器 ✨</h1>
-      <nav class="tabs">
-        <button :class="{ active: currentTab === 'calculator' }" @click="switchTab('calculator')">搭配计算</button>
-        <button :class="{ active: currentTab === 'import' }" @click="switchTab('import')">录入衣柜</button>
-        <button :class="{ active: currentTab === 'wardrobe' }" @click="switchTab('wardrobe')">我的衣柜</button>
-        <button :class="{ active: currentTab === 'suits' }" @click="switchTab('suits')">套装图鉴</button>
-        <button :class="{ active: currentTab === 'contributors' }" @click="switchTab('contributors')">贡献名录</button>
-        <button :class="{ active: currentTab === 'suggestions' }" @click="switchTab('suggestions')">优化建议</button>
-        <button v-if="currentUser" :class="{ active: currentTab === 'leaderboard' }" @click="switchTab('leaderboard')">积分排行</button>
-        <button v-if="currentUser" :class="{ active: currentTab === 'corrections' }" @click="switchTab('corrections')">图鉴报错</button>
-        <button v-if="currentUser" :class="{ active: currentTab === 'jury' }" @click="switchTab('jury')">陪审团</button>
-        <button v-if="isAdmin" :class="{ active: currentTab === 'admin' }" @click="emit('go-admin')" class="admin-tab-btn">图鉴管理</button>
+      <!-- PC 端主导航（4 主 Tab） -->
+      <nav class="desktop-primary-nav" aria-label="主导航">
+        <button
+          v-for="item in PRIMARY_NAV_ITEMS"
+          :key="item.key"
+          type="button"
+          class="desktop-nav-btn"
+          :class="{ active: primaryNav === item.key }"
+          @click="openPrimaryNav(item)"
+        >
+          <span>{{ item.label }}</span>
+        </button>
       </nav>
     </header>
+
+    <!-- 新任期管理员提示 -->
+    <div
+      v-if="adminCapabilities.show_grant_notice"
+      class="grant-banner"
+      role="status"
+    >
+      {{ adminCapabilities.term_source === 'monthly' ? '您已自动获得本期社区管理员权限' : (adminCapabilities.term_source === 'legacy_transition' ? '您的旧管理员权限已转换为本期任期' : '您已获得本期社区管理员权限') }}，可前往“我的 → 图鉴管理”处理审核。
+    </div>
 
     <div v-if="isLoading" class="loading-state" role="status">
       <strong>⏳ 图鉴正在后台更新，页面仍可正常切换</strong>
@@ -100,61 +166,247 @@ watch(
     >
       {{ cloudSaveNotice.message }}
     </div>
-    
-    <main>
-      <HomepageMonthlyThanks v-if="currentTab === 'calculator'" />
-      <Calculator
-        v-if="currentTab === 'calculator'"
-        :wardrobe="fullWardrobeData"
-        :ownedIds="myWardrobeIds"
-        :stages="stagesData"
-        :isLoggedIn="Boolean(currentUser)"
-        :isAuthInitialized="authInitialized"
-        :wardrobeStatus="wardrobeSyncStatus"
-        @open-import="switchTab('import')"
-        @retry-wardrobe="emit('retry-wardrobe')"
-      />
-      <ImportZone v-if="currentTab === 'import'" :key="currentUser?.id || 'guest'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" :userId="currentUser?.id || ''" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-profile="emit('refresh-profile')" />
-      <WardrobeGrid v-if="currentTab === 'wardrobe'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" />
-      <SuitGallery v-if="currentTab === 'suits'" :wardrobe="fullWardrobeData" :ownedIds="myWardrobeIds" :isLoggedIn="!!currentUser" @update:ownedIds="emit('update:ownedIds', $event)" @save-cloud="emit('save-cloud', $event)" @refresh-catalog="emit('refresh-catalog', $event)" />
-      <ContributorGallery v-if="currentTab === 'contributors'" :wardrobe="fullWardrobeData" />
-      <FeatureRequestBoard
-        v-if="currentTab === 'suggestions'"
-        :key="currentUser?.id || 'guest'"
-        :is-logged-in="Boolean(currentUser)"
-        :user-id="currentUser?.id || ''"
-      />
-      <PointsLeaderboard
-        v-if="currentTab === 'leaderboard'"
-        :key="currentUser?.id || 'guest'"
-      />
-      <CorrectionRequestBoard
-        v-if="currentTab === 'corrections'"
-        :key="currentUser?.id || 'guest'"
-        :isLoggedIn="Boolean(currentUser)"
-        :userId="currentUser?.id || ''"
-        :wardrobe="fullWardrobeData"
-      />
-      <JuryReviewBoard
-        v-if="currentTab === 'jury'"
-        :key="currentUser?.id || 'guest'"
-        :isLoggedIn="Boolean(currentUser)"
-        :canPermanentlyReject="adminCapabilities.can_permanently_reject === true"
-        :isSuperAdmin="adminCapabilities.is_super_admin === true"
-      />
-      
-      <UserProfile 
-        v-if="currentTab === 'profile'"
-        :key="currentUser?.id || 'guest'"
-        :profileData="userProfile" 
-        :adminCapabilities="adminCapabilities"
-        @refresh-data="emit('refresh-profile')" 
-        @profile-updated="emit('profile-updated', $event)"
-      />
-      <AboutProject v-if="currentTab === 'about'" @open-donate="switchTab('donate')" />
-      <DonationSupport v-if="currentTab === 'donate'" />
+
+    <main class="shell-main">
+      <!-- 1. 搭配计算（首屏直达） -->
+      <template v-if="currentTab === 'calculator'">
+        <HomepageMonthlyThanks />
+        <Calculator
+          :wardrobe="fullWardrobeData"
+          :ownedIds="myWardrobeIds"
+          :stages="stagesData"
+          :isLoggedIn="Boolean(currentUser)"
+          :isAuthInitialized="authInitialized"
+          :wardrobeStatus="wardrobeSyncStatus"
+          @open-import="switchTab('import')"
+          @retry-wardrobe="emit('retry-wardrobe')"
+        />
+      </template>
+
+      <!-- 2. 衣柜中心（合并：我的衣柜 / 录入衣柜 / 套装图鉴） -->
+      <template v-else-if="isWardrobeSection">
+        <div class="segmented-bar" role="tablist" aria-label="衣柜子功能">
+          <button
+            v-for="sub in WARDROBE_SUB_TABS"
+            :key="sub.key"
+            type="button"
+            role="tab"
+            :aria-selected="currentTab === sub.key"
+            class="segmented-btn"
+            :class="{ active: currentTab === sub.key }"
+            @click="switchTab(sub.key)"
+          >
+            {{ sub.label }}
+          </button>
+        </div>
+
+        <WardrobeGrid
+          v-if="currentTab === 'wardrobe'"
+          :wardrobe="fullWardrobeData"
+          :ownedIds="myWardrobeIds"
+          :isLoggedIn="!!currentUser"
+          @update:ownedIds="emit('update:ownedIds', $event)"
+          @save-cloud="emit('save-cloud', $event)"
+        />
+        <ImportZone
+          v-else-if="currentTab === 'import'"
+          :key="currentUser?.id || 'guest'"
+          :wardrobe="fullWardrobeData"
+          :ownedIds="myWardrobeIds"
+          :isLoggedIn="!!currentUser"
+          :userId="currentUser?.id || ''"
+          @update:ownedIds="emit('update:ownedIds', $event)"
+          @save-cloud="emit('save-cloud', $event)"
+          @refresh-profile="emit('refresh-profile')"
+        />
+        <SuitGallery
+          v-else-if="currentTab === 'suits'"
+          :wardrobe="fullWardrobeData"
+          :ownedIds="myWardrobeIds"
+          :isLoggedIn="!!currentUser"
+          @update:ownedIds="emit('update:ownedIds', $event)"
+          @save-cloud="emit('save-cloud', $event)"
+          @refresh-catalog="emit('refresh-catalog', $event)"
+        />
+      </template>
+
+      <!-- 3. 社区枢纽与二级页 -->
+      <template v-else-if="currentTab === 'community'">
+        <section class="hub-section">
+          <div class="hub-intro">
+            <h2>社区共建</h2>
+            <p>玩家一起维护图鉴准确度，所有贡献与审核按规则自动运转。</p>
+          </div>
+
+          <div class="hub-grid">
+            <button type="button" class="hub-card" @click="openCommunityEntry('jury', true)">
+              <span class="hub-card__icon" aria-hidden="true">⚖️</span>
+              <span class="hub-card__body">
+                <strong>陪审团</strong>
+                <small>{{ currentUser ? '核对争议图鉴并投票' : '登录后参与核对投票' }}</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="openCommunityEntry('corrections', true)">
+              <span class="hub-card__icon" aria-hidden="true">🛠️</span>
+              <span class="hub-card__body">
+                <strong>图鉴报错</strong>
+                <small>{{ currentUser ? '反馈数据错误并附截图' : '登录后提交图鉴纠错' }}</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="openCommunityEntry('leaderboard', true)">
+              <span class="hub-card__icon" aria-hidden="true">🏆</span>
+              <span class="hub-card__body">
+                <strong>积分排行</strong>
+                <small>{{ currentUser ? '总榜、当月榜与上月冻结榜' : '登录后查看社区榜单' }}</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="openCommunityEntry('contributors', false)">
+              <span class="hub-card__icon" aria-hidden="true">🌟</span>
+              <span class="hub-card__body">
+                <strong>贡献名录</strong>
+                <small>查看图鉴补录与共建署名</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="openCommunityEntry('suggestions', false)">
+              <span class="hub-card__icon" aria-hidden="true">💡</span>
+              <span class="hub-card__body">
+                <strong>优化建议</strong>
+                <small>查看公开需求或点赞支持</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+      </template>
+
+      <template v-else-if="isCommunitySubPage">
+        <div class="subpage-bar">
+          <button type="button" class="subpage-back" @click="switchTab('community')">← 返回社区</button>
+          <span class="subpage-title">{{ currentSubPageTitle }}</span>
+        </div>
+
+        <ContributorGallery v-if="currentTab === 'contributors'" :wardrobe="fullWardrobeData" />
+        <FeatureRequestBoard
+          v-else-if="currentTab === 'suggestions'"
+          :key="currentUser?.id || 'guest'"
+          :is-logged-in="Boolean(currentUser)"
+          :user-id="currentUser?.id || ''"
+        />
+        <PointsLeaderboard
+          v-else-if="currentTab === 'leaderboard'"
+          :key="currentUser?.id || 'guest'"
+        />
+        <CorrectionRequestBoard
+          v-else-if="currentTab === 'corrections'"
+          :key="currentUser?.id || 'guest'"
+          :isLoggedIn="Boolean(currentUser)"
+          :userId="currentUser?.id || ''"
+          :wardrobe="fullWardrobeData"
+        />
+        <JuryReviewBoard
+          v-else-if="currentTab === 'jury'"
+          :key="currentUser?.id || 'guest'"
+          :isLoggedIn="Boolean(currentUser)"
+          :canPermanentlyReject="adminCapabilities.can_permanently_reject === true"
+          :isSuperAdmin="adminCapabilities.is_super_admin === true"
+        />
+      </template>
+
+      <!-- 4. 我的中心与二级页 -->
+      <template v-else-if="currentTab === 'me'">
+        <section class="hub-section">
+          <div v-if="currentUser" class="me-hero-card">
+            <div class="me-hero-info">
+              <div class="me-avatar" aria-hidden="true">🎀</div>
+              <div>
+                <strong>{{ displayUserName }}</strong>
+                <p>已同步 {{ myWardrobeIds?.length || 0 }} 件云端衣柜</p>
+              </div>
+            </div>
+            <button type="button" class="me-hero-btn" @click="switchTab('profile')">积分与资料</button>
+          </div>
+
+          <div v-else class="me-hero-card me-hero-card--guest">
+            <div>
+              <strong>登录同步云端衣柜</strong>
+              <p>登录后可只按自己的衣柜算高分，并参与图鉴补录与社区陪审。</p>
+            </div>
+            <button type="button" class="me-hero-btn" @click="emit('open-login')">去登录</button>
+          </div>
+
+          <div class="hub-grid">
+            <button
+              v-if="isAdmin"
+              type="button"
+              class="hub-card hub-card--admin"
+              @click="emit('go-admin')"
+            >
+              <span class="hub-card__icon" aria-hidden="true">🛡️</span>
+              <span class="hub-card__body">
+                <strong>图鉴管理后台</strong>
+                <small>{{ adminCapabilities.is_super_admin ? '站长审核、仲裁与任期治理' : '社区管理员审核与共签工作台' }}</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button v-if="currentUser" type="button" class="hub-card" @click="switchTab('profile')">
+              <span class="hub-card__icon" aria-hidden="true">✨</span>
+              <span class="hub-card__body">
+                <strong>个人中心</strong>
+                <small>昵称设置、累计积分、等级权益与被驳回记录</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="switchTab('about')">
+              <span class="hub-card__icon" aria-hidden="true">📖</span>
+              <span class="hub-card__body">
+                <strong>关于项目</strong>
+                <small>了解搭配器与图鉴共建说明</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="hub-card" @click="switchTab('donate')">
+              <span class="hub-card__icon" aria-hidden="true">💖</span>
+              <span class="hub-card__body">
+                <strong>自愿打赏</strong>
+                <small>搭配器持续免费，欢迎随心支持服务器费用</small>
+              </span>
+              <span class="hub-card__arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+      </template>
+
+      <template v-else-if="isMeSubPage">
+        <div class="subpage-bar">
+          <button type="button" class="subpage-back" @click="switchTab('me')">← 返回我的</button>
+          <span class="subpage-title">{{ currentSubPageTitle }}</span>
+        </div>
+
+        <UserProfile
+          v-if="currentTab === 'profile'"
+          :key="currentUser?.id || 'guest'"
+          :profileData="userProfile"
+          :adminCapabilities="adminCapabilities"
+          @refresh-data="emit('refresh-profile')"
+          @profile-updated="emit('profile-updated', $event)"
+        />
+        <AboutProject v-else-if="currentTab === 'about'" @open-donate="switchTab('donate')" />
+        <DonationSupport v-else-if="currentTab === 'donate'" />
+      </template>
     </main>
 
+    <!-- PC 端页脚声明 -->
     <footer class="site-footer">
       <span>奇迹暖暖极速搭配器将继续免费使用</span>
       <nav aria-label="项目说明">
@@ -162,28 +414,289 @@ watch(
         <button type="button" @click="switchTab('donate')">打赏</button>
       </nav>
     </footer>
+
+    <!-- 移动端底部固定 4 主 Tab 导航栏（适配 iOS 底部安全区） -->
+    <nav class="mobile-bottom-nav" aria-label="底部主导航">
+      <button
+        v-for="item in PRIMARY_NAV_ITEMS"
+        :key="item.key"
+        type="button"
+        class="mobile-nav-item"
+        :class="{ active: primaryNav === item.key }"
+        @click="openPrimaryNav(item)"
+      >
+        <span class="mobile-nav-icon" aria-hidden="true">
+          <svg v-if="item.key === 'calculator'" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16v4M17 18h4" /></svg>
+          <svg v-else-if="item.key === 'wardrobe'" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 006 0" /><path d="M9 4L3 8l2.5 3.5L8 10v10h8V10l2.5 1.5L21 8l-6-4" /></svg>
+          <svg v-else-if="item.key === 'community'" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" /></svg>
+          <svg v-else viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20c.8-3.8 4-5.6 7.5-5.6s6.7 1.8 7.5 5.6" /></svg>
+        </span>
+        <span class="mobile-nav-label">{{ item.label }}</span>
+      </button>
+    </nav>
   </div>
 </template>
 
 <style scoped>
-/* 这里原本在 App.vue 里关于导航栏的样式，以后就归 MainView 管了 */
-header { text-align: center; margin-bottom: 25px; animation: slideDown 0.5s ease-out; }
-h1 { color: #f472b6; font-size: 24px; margin-bottom: 20px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(244, 114, 182, 0.2); }
-.tabs { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-.site-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 28px; padding: 16px 4px 4px; border-top: 1px solid #f1f5f9; color: #94a3b8; font-size: 10px; font-weight: 700; }
-.site-footer nav { display: flex; gap: 8px; }
-.site-footer button { border: 0; background: transparent; color: #7c3aed; font-size: 11px; font-weight: 900; cursor: pointer; }
-.site-footer button:hover { color: #db2777; }
-@media (max-width: 540px) { .site-footer { align-items: flex-start; flex-direction: column; } }
-.tabs button { background: rgba(255, 255, 255, 0.6); border: 2px solid #fbcfe8; padding: 10px 18px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: bold; color: #db2777; transition: all 0.3s; }
-.tabs button.active { background: linear-gradient(135deg, #f472b6 0%, #d946ef 100%); color: white; border-color: transparent; box-shadow: 0 4px 15px rgba(244, 114, 182, 0.3); transform: translateY(-2px); }
-.tabs button:hover:not(.active) { background: #fdf2f8; transform: translateY(-1px); }
-.admin-tab-btn { background: #f3e8ff !important; border-color: #d8b4fe !important; color: #9333ea !important; }
-.admin-tab-btn.active { background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%) !important; color: white !important; }
-.loading-state { margin-bottom: 14px; padding: 10px 12px; border: 1px solid #fbcfe8; border-radius: 12px; background: #fdf2f8; color: #be185d; font-size: 12px; text-align: center; }
-.cloud-save-notice { margin-bottom: 14px; padding: 10px 12px; border: 1px solid; border-radius: 12px; font-size: 13px; font-weight: 800; text-align: center; }
+.shell-header { margin-bottom: 16px; }
+.shell-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--nk-line);
+}
+.brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--nk-primary);
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.brand-mark { font-size: 18px; }
+
+.desktop-primary-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.desktop-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--nk-radius-pill);
+  border: 1px solid var(--nk-pink-200);
+  background: #fff;
+  color: var(--nk-pink-400);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s var(--nk-ease);
+}
+.desktop-nav-btn:hover { background: var(--nk-pink-50); }
+.desktop-nav-btn:active { transform: scale(0.97); }
+.desktop-nav-btn.active {
+  background: var(--nk-gradient);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.25);
+}
+
+.grant-banner {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--nk-radius-md);
+  border: 1px solid #e9d5ff;
+  background: var(--nk-accent-soft);
+  color: #6b21a8;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.loading-state { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--nk-border-pink); border-radius: 12px; background: var(--nk-primary-soft); color: #be185d; font-size: 12px; text-align: center; }
+.cloud-save-notice { margin-bottom: 12px; padding: 10px 12px; border: 1px solid; border-radius: 12px; font-size: 13px; font-weight: 800; text-align: center; }
 .cloud-save-notice--success { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
 .cloud-save-notice--error { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
-.debug-loading-message { margin: 12px auto 0; max-width: 420px; color: #64748b; font-size: 13px; line-height: 1.7; word-break: break-word; }
-@keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+.debug-loading-message { margin: 8px auto 0; max-width: 420px; color: var(--nk-text-muted); font-size: 12px; word-break: break-word; }
+
+/* 衣柜内 3 段分段切换器 */
+.segmented-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: var(--nk-radius-md);
+  background: var(--nk-pink-100);
+}
+.segmented-btn {
+  border: 0;
+  min-height: 40px;
+  padding: 9px 6px;
+  border-radius: var(--nk-radius-sm);
+  background: transparent;
+  color: var(--nk-text-soft);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.25s var(--nk-ease);
+}
+.segmented-btn:active { transform: scale(0.96); }
+.segmented-btn.active {
+  background: #fff;
+  color: var(--nk-primary);
+  box-shadow: 0 2px 8px rgba(219, 39, 119, 0.14);
+}
+
+/* 社区 / 我的 枢纽卡片 */
+.hub-section { display: grid; gap: 14px; }
+.hub-intro { padding: 4px 2px; }
+.hub-intro h2 { margin: 0 0 4px; font-size: 18px; font-weight: 900; color: var(--nk-text); }
+.hub-intro p { margin: 0; font-size: 13px; color: var(--nk-text-muted); }
+.hub-grid { display: grid; gap: 10px; }
+.hub-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--nk-radius-md);
+  border: 1px solid var(--nk-line);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--nk-shadow-soft);
+  transition: transform 0.18s var(--nk-ease), border-color 0.18s, box-shadow 0.18s;
+}
+.hub-card:hover { border-color: var(--nk-pink-200); transform: translateY(-1px); }
+.hub-card:active { transform: scale(0.98); box-shadow: var(--nk-shadow-press); }
+.hub-card--admin { border-color: #d8b4fe; background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); }
+.hub-card__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--nk-pink-100); font-size: 20px; flex-shrink: 0; }
+.hub-card--admin .hub-card__icon { background: var(--nk-lilac-100); }
+.hub-card__body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hub-card__body strong { font-size: 15px; font-weight: 900; color: var(--nk-text); }
+.hub-card__body small { font-size: 12px; color: var(--nk-text-muted); }
+.hub-card__arrow { font-size: 20px; color: var(--nk-pink-200); font-weight: 700; }
+
+.me-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--nk-radius-md);
+  background: linear-gradient(135deg, #fff1f2 0%, #fdf4ff 100%);
+  border: 1px solid var(--nk-border-pink);
+}
+.me-hero-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.me-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  box-shadow: 0 2px 8px rgba(219, 39, 119, 0.12);
+  flex-shrink: 0;
+}
+.me-hero-card strong { display: block; font-size: 15px; font-weight: 900; color: var(--nk-text); }
+.me-hero-card p { margin: 2px 0 0; font-size: 12px; color: var(--nk-text-muted); }
+.me-hero-btn {
+  flex-shrink: 0;
+  border: 0;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--nk-gradient);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s var(--nk-ease);
+}
+.me-hero-btn:active { transform: scale(0.95); }
+
+/* 二级页返回栏 */
+.subpage-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #f1f5f9;
+}
+.subpage-back {
+  border: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--nk-radius-pill);
+  background: var(--nk-primary-soft);
+  color: var(--nk-primary);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.subpage-title { font-size: 14px; font-weight: 900; color: var(--nk-text); }
+
+/* PC 页脚 */
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 14px 4px 2px;
+  border-top: 1px solid #f1f5f9;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+}
+.site-footer nav { display: flex; gap: 10px; }
+.site-footer button { border: 0; background: transparent; color: var(--nk-accent); font-size: 12px; font-weight: 800; cursor: pointer; }
+
+/* 移动端底部固定 4 主 Tab 栏 */
+.mobile-bottom-nav { display: none; }
+
+@media (max-width: 767px) {
+  .shell-header { margin-bottom: 8px; }
+  .shell-topbar { min-height: 44px; max-height: 52px; padding-bottom: 6px; }
+  .brand-title { font-size: 16px; }
+  .desktop-primary-nav { display: none; }
+  .site-footer { display: none; }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    min-height: var(--nk-bottom-nav-height);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid #fce7f3;
+    box-shadow: 0 -4px 16px rgba(219, 39, 119, 0.08);
+  }
+  .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: var(--nk-tap-min);
+    border: 0;
+    background: transparent;
+    color: var(--nk-text-soft);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 2px 0;
+    transition: color 0.2s;
+  }
+  .mobile-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 28px;
+    border-radius: var(--nk-radius-pill);
+    transition: background 0.25s var(--nk-ease), transform 0.2s var(--nk-ease), box-shadow 0.25s;
+  }
+  .mobile-nav-item:active .mobile-nav-icon { transform: scale(0.9); }
+  .mobile-nav-item.active { color: var(--nk-primary); }
+  .mobile-nav-item.active .mobile-nav-icon { background: var(--nk-pink-100); box-shadow: 0 0 12px rgba(240, 138, 180, 0.4); }
+}
 </style>
