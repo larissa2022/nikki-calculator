@@ -20,11 +20,16 @@
  * wardrobe array, and reads Supabase with SELECT requests only.
  */
 
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import vm from 'node:vm'
 import { createClient } from '@supabase/supabase-js'
+import {
+  assertAnonKeyOnly,
+  assertExpectedSha256,
+  assertStrictSupabaseUrl,
+} from '../lib/seal100x-security.mjs'
 
 const UPSTREAM_URL = 'https://seal100x.github.io/nikkiup2u3_data/wardrobe.js'
 const EXPECTED_EXPANDED_COUNT = 36811
@@ -107,6 +112,8 @@ const parseArgs = (argv) => {
     jsonPath: null,
     limitSamples: 20,
     strictCount: false,
+    upstreamSha256: '',
+    upstreamFile: '',
   }
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -124,6 +131,12 @@ const parseArgs = (argv) => {
       i += 1
     } else if (arg === '--strict-count') {
       args.strictCount = true
+    } else if (arg === '--upstream-sha256') {
+      args.upstreamSha256 = argv[i + 1] || ''
+      i += 1
+    } else if (arg === '--upstream-file') {
+      args.upstreamFile = argv[i + 1] || ''
+      i += 1
     } else if (arg === '--help' || arg === '-h') {
       printUsage()
       process.exit(0)
@@ -145,8 +158,8 @@ const parseArgs = (argv) => {
 
 const printUsage = () => {
   console.log(`Usage:
-  node scripts/audit/seal100x-clothes-diff.mjs [--target development] [--limit-samples 20] [--json tmp/seal100x-clothes-diff.json] [--strict-count]
-  node scripts/audit/seal100x-clothes-diff.mjs --target production --confirm-production-readonly [--limit-samples 20]
+  node scripts/audit/seal100x-clothes-diff.mjs --upstream-sha256 <64-hex> [--upstream-file <local.js>] [--target development] [--limit-samples 20] [--json tmp/seal100x-clothes-diff.json] [--strict-count]
+  node scripts/audit/seal100x-clothes-diff.mjs --upstream-sha256 <64-hex> --target production --confirm-production-readonly [--limit-samples 20]
 
 Required environment:
   SUPABASE_DEV_URL=https://${DEV_PROJECT_REF}.supabase.co
@@ -156,7 +169,7 @@ Production environment:
   SUPABASE_PROD_URL=https://${PROD_PROJECT_REF}.supabase.co
   SUPABASE_PROD_ANON_KEY=<production anon key>
 
-Fallback environment accepted only when the URL contains the development ref:
+Fallback environment accepted only when the URL matches the development host:
   VITE_SUPABASE_URL
   VITE_SUPABASE_ANON_KEY`)
 }
@@ -196,14 +209,12 @@ const getSupabaseEnv = (args) => {
       throw new Error('Missing production Supabase env: SUPABASE_PROD_URL and SUPABASE_PROD_ANON_KEY')
     }
 
-    if (!url.includes(PROD_PROJECT_REF)) {
-      throw new Error(`Production Supabase URL must contain project ref ${PROD_PROJECT_REF}`)
-    }
+    const normalizedUrl = assertStrictSupabaseUrl(url, PROD_PROJECT_REF, 'Production Supabase')
 
     assertAnonKeyOnly(anonKey)
 
     return {
-      url,
+      url: normalizedUrl,
       anonKey,
       target: 'production',
       projectRef: PROD_PROJECT_REF,
@@ -222,36 +233,16 @@ const getSupabaseEnv = (args) => {
     throw new Error(`Refusing to run development audit against production project ref ${PROD_PROJECT_REF}`)
   }
 
-  if (!url.includes(DEV_PROJECT_REF)) {
-    throw new Error(`Development Supabase URL must contain project ref ${DEV_PROJECT_REF}`)
-  }
+  const normalizedUrl = assertStrictSupabaseUrl(url, DEV_PROJECT_REF, 'Development Supabase')
 
   assertAnonKeyOnly(anonKey)
 
   return {
-    url,
+    url: normalizedUrl,
     anonKey,
     target: 'development',
     projectRef: DEV_PROJECT_REF,
     productionReadOnlyConfirmed: false,
-  }
-}
-
-const assertAnonKeyOnly = (key) => {
-  if (String(key).includes('service_role')) {
-    throw new Error('Refusing to run with a service role key')
-  }
-
-  const parts = String(key).split('.')
-  if (parts.length < 2) return
-
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-    if (payload?.role === 'service_role') {
-      throw new Error('Refusing to run with a service role key')
-    }
-  } catch (error) {
-    if (error.message.includes('service role')) throw error
   }
 }
 
@@ -272,28 +263,53 @@ const fetchText = async (url) => {
   return response.text()
 }
 
-const parseUpstream = async () => {
-  const fetchTime = new Date().toISOString()
-  const raw = await fetchText(UPSTREAM_URL)
-  const hash = createHash('sha256').update(raw).digest('hex')
-  const context = {}
+const evaluateUpstreamInIsolatedProcess = (rawSource) => {
+  // 在零环境变量、开启 Node --permission（禁用文件系统读写、子进程、worker）的隔离进程中展开数据。
+  const runnerScript = [
+    'const chunks = [];',
+    'process.stdin.setEncoding("utf8");',
+    'process.stdin.on("data", (c) => chunks.push(c));',
+    'process.stdin.on("end", () => {',
+    '  const raw = chunks.join("");',
+    '  const fn = new Function(`${raw}\\nreturn { category, code2tag, code2suit, codewardrobe, wardrobe, wardrobe_lastupd };`);',
+    '  const out = fn();',
+    '  process.stdout.write(JSON.stringify(out));',
+    '});',
+  ].join('\n')
 
-  vm.createContext(context)
-  vm.runInContext(
-    `${raw}
-this.__seal100x = { category, code2tag, code2suit, codewardrobe, wardrobe, wardrobe_lastupd };`,
-    context,
-    { timeout: 30000 }
+  const stdout = execFileSync(
+    process.execPath,
+    ['--permission', '-e', runnerScript],
+    {
+      input: rawSource,
+      env: {},
+      encoding: 'utf8',
+      timeout: 30000,
+      maxBuffer: 128 * 1024 * 1024,
+    }
   )
 
-  const parsed = context.__seal100x
+  return JSON.parse(stdout)
+}
+
+const parseUpstream = async (args) => {
+  const fetchTime = new Date().toISOString()
+  const sourceLabel = args.upstreamFile ? resolve(args.upstreamFile) : UPSTREAM_URL
+  const raw = args.upstreamFile
+    ? readFileSync(resolve(args.upstreamFile), 'utf8')
+    : await fetchText(UPSTREAM_URL)
+  const hash = createHash('sha256').update(raw).digest('hex')
+
+  assertExpectedSha256(args.upstreamSha256, hash, sourceLabel)
+
+  const parsed = evaluateUpstreamInIsolatedProcess(raw)
   if (!parsed || !Array.isArray(parsed.wardrobe) || !Array.isArray(parsed.codewardrobe)) {
     throw new Error('Unable to parse seal100x wardrobe globals')
   }
 
   const rows = parsed.wardrobe.map(normalizeUpstreamRow)
   return {
-    url: UPSTREAM_URL,
+    url: sourceLabel,
     fetchTime,
     sha256: hash,
     wardrobeLastUpdated: parsed.wardrobe_lastupd || null,
@@ -1289,14 +1305,16 @@ const writeJsonReport = (jsonPath, report) => {
 
 const main = async () => {
   const args = parseArgs(process.argv.slice(2))
-  const env = getSupabaseEnv(args)
-  const supabase = createClientReadOnly(env)
   const warnings = []
 
-  const upstream = await parseUpstream()
+  // 先在未加载 .env 的状态下校验哈希并在隔离进程解析上游数据，再读取 Supabase 环境变量。
+  const upstream = await parseUpstream(args)
   if (args.strictCount && upstream.expandedCount !== EXPECTED_EXPANDED_COUNT) {
     throw new Error(`Upstream expanded count ${upstream.expandedCount} does not match expected ${EXPECTED_EXPANDED_COUNT}`)
   }
+
+  const env = getSupabaseEnv(args)
+  const supabase = createClientReadOnly(env)
 
   const { existingColumns, warnings: columnWarnings } = await probeExistingColumns(supabase)
   warnings.push(...columnWarnings)
