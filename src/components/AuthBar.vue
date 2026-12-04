@@ -55,32 +55,35 @@ const handleLogout = async () => {
   <div class="auth-bar">
     <div v-if="user" class="user-info">
       <span class="user-email" @click="$emit('open-profile')" title="进入个人中心">
-        👋 {{ displayName }}
+        {{ displayName }}
       </span>
       <button class="btn-tiny btn-profile" @click="$emit('open-profile')">✨ 个人中心</button>
       
       <button class="btn-tiny btn-logout" :disabled="isSigningOut" @click="handleLogout">{{ isSigningOut ? '退出中…' : '登出' }}</button>
     </div>
-    <button v-else class="btn-login" @click="$emit('open-login')">🛡️ 登录开启云端同步</button>
+    <button v-else class="btn-login" @click="$emit('open-login')">登录</button>
     <span v-if="authNotice" class="auth-notice" role="status">{{ authNotice }}</span>
   </div>
 </template>
 
 <style scoped>
-.auth-bar { display: flex; justify-content: flex-end; padding-bottom: 10px; border-bottom: 1px dashed #ddd; margin-bottom: 20px;}
-.user-info { font-size: 14px; color: #4b5563; display: flex; align-items: center; gap: 8px;}
+.auth-bar { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px; }
+.user-info { font-size: 13px; color: var(--nk-text-strong, #3b3340); display: flex; align-items: center; gap: 6px; }
 
-/* 🌟 新增：专属个人中心按钮和可点击的邮箱样式 */
-.btn-profile { background: #fdf2f8; color: #db2777; border-radius: 6px; padding: 4px 10px; cursor: pointer; border: 1px solid #fbcfe8; font-weight: bold; transition: all 0.2s;}
-.btn-profile:hover { background: #fbcfe8; transform: translateY(-1px); }
-.user-email { cursor: pointer; font-weight: bold; transition: color 0.2s; padding: 2px 6px; border-radius: 4px; }
-.user-email:hover { color: #db2777; background: #fdf2f8; }
+.btn-profile { background: var(--nk-primary-soft, #fdf2f8); color: var(--nk-primary, #db2777); border-radius: 999px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--nk-border-pink, #fbcfe8); font-weight: bold; transition: all 0.2s; }
+.btn-profile:hover { background: #fbcfe8; }
+.user-email { cursor: pointer; font-weight: bold; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s; padding: 2px 4px; border-radius: 4px; }
+.user-email:hover { color: var(--nk-primary, #db2777); background: var(--nk-primary-soft, #fdf2f8); }
 
-.btn-login { background: white; color: #3b82f6; border: 1px solid #3b82f6; padding: 5px 15px; font-size: 13px; border-radius: 20px; cursor: pointer;}
-.btn-login:hover { background: #eff6ff; }
-.btn-logout { background: #fee2e2; color: #ef4444; border-radius: 6px; padding: 4px 10px; cursor: pointer; border: none; font-weight: bold; transition: background 0.2s;}
-.btn-logout:hover { background: #fca5a5; color: white;}
+.btn-login { background: var(--nk-gradient, linear-gradient(135deg, #f472b6, #d946ef)); color: #fff; border: 0; min-height: 34px; padding: 6px 18px; font-size: 13px; font-weight: 800; border-radius: 999px; cursor: pointer; white-space: nowrap; box-shadow: var(--nk-shadow-soft); transition: transform 0.15s var(--nk-ease, ease); }
+.btn-login:active, .btn-logout:active, .btn-profile:active { transform: scale(0.95); }
+.btn-logout { background: var(--nk-lilac-50, #f9f6ff); color: var(--nk-text-soft, #8a8091); border-radius: 999px; min-height: 30px; padding: 4px 12px; cursor: pointer; border: 1px solid var(--nk-lilac-100, #efe8fd); font-weight: bold; transition: all 0.2s; }
+.btn-logout:hover { background: var(--nk-lilac-100, #efe8fd); color: var(--nk-accent, #7c3aed); }
 .btn-logout:disabled { opacity: 0.6; cursor: wait; }
-.auth-notice { margin-left: 8px; color: #64748b; font-size: 12px; font-weight: 700; }
+.auth-notice { color: #64748b; font-size: 11px; font-weight: 700; }
 .btn-tiny { font-size: 12px; cursor: pointer; }
+
+@media (max-width: 767px) {
+  .btn-profile { display: none; }
+}
 </style>

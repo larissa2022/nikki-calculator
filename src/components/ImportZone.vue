@@ -525,28 +525,29 @@ const handleImport = () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  padding: 6px;
-  background: #f8fafc;
-  border: 1.5px solid #f1f5f9;
-  border-radius: 16px;
+  padding: 5px;
+  background: var(--nk-pink-50, #fff7fa);
+  border: 1px solid var(--nk-line, #f3e6ee);
+  border-radius: var(--nk-radius-md, 14px);
 }
 
 .mode-switch button {
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 10px 8px;
+  min-height: 40px;
   background: transparent;
-  color: #64748b;
+  color: var(--nk-text-soft, #8a8091);
   font-size: 13px;
   font-weight: 900;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--nk-ease, ease);
 }
 
 .mode-switch button.active {
-  background: #f472b6;
+  background: var(--nk-gradient, #f472b6);
   color: white;
-  box-shadow: 0 6px 16px rgba(244, 114, 182, 0.25);
+  box-shadow: 0 4px 14px rgba(219, 39, 119, 0.22);
 }
 
 .code-import-grid {

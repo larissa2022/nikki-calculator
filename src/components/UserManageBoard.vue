@@ -96,10 +96,10 @@ const formatDate = (ds) => new Date(ds).toLocaleString();
 
 <style scoped>
 /* 保持原有样式不变 */
-.users-table-container { overflow-x: auto; background: white; border: 1px solid #f1f5f9; border-radius: 12px; }
-.users-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;}
-.users-table th { background: #f8fafc; padding: 12px 15px; color: #64748b; font-weight: 900; border-bottom: 2px solid #e2e8f0; }
-.users-table td { padding: 12px 15px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle;}
+.users-table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; background: white; border: 1px solid var(--nk-line, #f1f5f9); border-radius: 12px; }
+.users-table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: left; font-size: 13px; }
+.users-table th { background: var(--nk-pink-50, #f8fafc); padding: 10px 12px; color: var(--nk-text-soft, #64748b); font-weight: 900; border-bottom: 1.5px solid var(--nk-line, #e2e8f0); white-space: nowrap; }
+.users-table td { padding: 10px 12px; border-bottom: 1px solid #f8fafc; color: var(--nk-text-strong, #334155); vertical-align: middle; }
 .time-col { color: #94a3b8; font-family: monospace; }
 .email-col { color: #1e293b; }
 .role-badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; display: inline-block;}
