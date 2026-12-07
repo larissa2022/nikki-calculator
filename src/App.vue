@@ -74,13 +74,15 @@ const handleProfileUpdated = (updatedProfile) => {
     
     <AdminView
       v-if="currentMode === 'admin' && adminCapabilities.is_super_admin"
-      @back-to-main="currentMode = 'main'" 
+      @back-to-main="currentMode = 'main'"
+      @catalog-updated="handleRefreshCatalog({ immediate: true })"
     />
 
     <LowRiskAdminView
       v-else-if="currentMode === 'admin' && isAdmin"
       :admin-capabilities="adminCapabilities"
       @back-to-main="currentMode = 'main'"
+      @catalog-updated="handleRefreshCatalog({ immediate: true })"
     />
 
     <MainView 

@@ -114,7 +114,6 @@ const canSubmit = computed(() => (
   && proposalHasValue.value
   && proposalChanged.value
   && props.userId
-  && (evidenceFile.value || pendingEvidencePath.value)
   && !isSubmitting.value
 ))
 
@@ -221,7 +220,7 @@ const submitReport = async () => {
   isSubmitting.value = true
   notice.value = null
 
-  let evidencePath = pendingEvidencePath.value
+  let evidencePath = pendingEvidencePath.value || null
   const payload = {
     clothesId: selectedClothes.value.id,
     fieldKey: fieldKey.value,
@@ -230,7 +229,7 @@ const submitReport = async () => {
   }
 
   try {
-    if (!evidencePath) {
+    if (!evidencePath && evidenceFile.value) {
       evidencePath = createCorrectionEvidencePath(props.userId, evidenceFile.value)
       pendingEvidencePath.value = evidencePath
       payload.evidenceImagePath = evidencePath
@@ -246,7 +245,7 @@ const submitReport = async () => {
       type: 'success',
       message: result?.idempotent
         ? '这条报错之前已经提交，现有记录保持不变。'
-        : '报错已提交，并已直接转交陪审团。'
+        : '报错已提交，已进入待核对大厅（3 人确认或管理员通过即生效）。'
     }
     resetProposal()
     clearEvidence()
@@ -263,7 +262,7 @@ const submitReport = async () => {
       if (confirmed) {
         notice.value = {
           type: 'success',
-          message: '已从数据库确认报错提交成功，并已直接转交陪审团。'
+          message: '已从数据库确认报错提交成功，已进入待核对大厅。'
         }
         resetProposal()
         clearEvidence()
@@ -353,7 +352,7 @@ onBeforeUnmount(() => {
       <div>
         <p class="eyebrow">正式图鉴纠错</p>
         <h2 id="correction-title">报告资料问题</h2>
-        <p>选择错误项目并改成你认为正确的内容。提交后会直接进入陪审团，不需要等待管理员转交。</p>
+        <p>选择错误项目并改成正确内容，提交后进入待核对大厅，3 人确认或管理员审核通过即更新图鉴（+5 分）。</p>
       </div>
     </header>
 
@@ -481,14 +480,14 @@ onBeforeUnmount(() => {
             </select>
 
             <p class="proposal-help" :class="{ invalid: proposalHasValue && !proposalChanged }">
-              {{ proposalHasValue && !proposalChanged ? '请把默认值改成正确内容后再提交。' : '提交后由其他用户补充完整资料并投票审核。' }}
+              {{ proposalHasValue && !proposalChanged ? '请把默认值改成正确内容后再提交。' : '提交后进入待核对大厅，凑够 3 人确认或管理员通过即更新正式图鉴。' }}
             </p>
             <span v-if="useManualInput || !hasOptionInput" class="counter">{{ proposalTextValue.trim().length }} / 500</span>
           </div>
 
           <div class="form-section">
-            <label for="correction-evidence">4. 上传游戏内图鉴图片</label>
-            <p class="evidence-help">请上传能清楚看到这件服装及正确资料的游戏内图鉴截图，供陪审员核对。</p>
+            <label for="correction-evidence">4. 附带游戏内图鉴截图（可选）</label>
+            <p class="evidence-help">可不传图直接提交；如方便附带游戏内图鉴截图，有助于大家更快核对通过。</p>
             <label class="evidence-picker" for="correction-evidence">
               <input
                 :key="evidenceInputKey"
@@ -498,18 +497,19 @@ onBeforeUnmount(() => {
                 :disabled="isSubmitting"
                 @change="selectEvidenceFile"
               />
-              <span>{{ evidenceFile ? '重新选择图片' : '选择图鉴图片' }}</span>
+              <span>{{ evidenceFile ? '重新选择图片' : '选择图鉴图片（可选）' }}</span>
               <small>JPG、PNG 或 WebP，最大 8 MB</small>
             </label>
             <div v-if="evidencePreviewUrl" class="evidence-preview">
               <img :src="evidencePreviewUrl" alt="待提交的游戏内图鉴图片预览" />
+              <button type="button" class="secondary-btn" @click="clearEvidence">移除图片</button>
             </div>
           </div>
 
           <div v-if="notice" class="notice" :class="notice.type" role="status">{{ notice.message }}</div>
 
           <button type="submit" class="primary-btn" :disabled="!canSubmit">
-            {{ isSubmitting ? '正在提交并转交…' : '提交并转交陪审团' }}
+            {{ isSubmitting ? '正在提交…' : '提交到待核对大厅' }}
           </button>
         </template>
       </form>

@@ -110,12 +110,12 @@ export const fetchMyCorrectionRequests = async (client, options = {}) => {
 
 export const submitCorrectionRequest = (
   client,
-  { clothesId, fieldKey, proposedValue, evidenceImagePath },
+  { clothesId, fieldKey, proposedValue, evidenceImagePath = null },
   options = {}
 ) => callRpc(client, 'submit_correction_request_with_evidence', {
   p_clothes_id: clothesId,
   p_proposed_patch: { [fieldKey]: proposedValue },
-  p_evidence_image_path: evidenceImagePath
+  p_evidence_image_path: evidenceImagePath || null
 }, options)
 
 export const fetchCorrectionReviewQueue = async (client, options = {}) => {
