@@ -2,7 +2,7 @@
 
 当前文件是 development 项目 `tfwejruvdahonacyldrg` 的 public schema 摘要。
 
-完整 public SQL 快照见：`supabase/schema.sql`，其 SHA-256 仍为 `91004C23062511813053A1462BC532FA5F41970C222187EC6268675BC5639D25`，但未包含 DB-8～DB-21，不能作为这些对象的当前事实。2026-09-15 已在 development 应用 DB-21 V2.1 永久驳回确认前向补丁：手动任期仍仅站长可管理，普通管理员首位填写原因、第二位查看并确认，候选限制与等级门槛不变。migration、live catalog、本摘要和 `src/types/supabase.ts` 为当前权威。
+完整 public SQL 快照见：`supabase/schema.sql`，其 SHA-256 仍为 `91004C23062511813053A1462BC532FA5F41970C222187EC6268675BC5639D25`，但未包含 DB-8～DB-23，不能作为这些对象的当前事实。2026-12-07 已在 development 应用 DB-23（P2-A 社区自治与图鉴审核极简规则前向补丁）：上线统一待核对大厅 RPC、3 人确认自动入库/退回、管理员单人快审与“事后一键撤销 + 永久拉黑双签 + 3 人联名罢免”牵制，并停用新等级加分、月榜首 Lv4 体验与报错事后自动倒扣；历史事实全部保留不翻老账。migration、live catalog、本摘要和 `src/types/supabase.ts` 为当前权威。
 
 ## 表结构摘要
 
@@ -463,3 +463,18 @@
 - `private_db2.refresh_monthly_lv4_experiences(timestamptz)`：仅 owner 执行，事务 advisory lock 与唯一约束保证并列第一全授予且重复执行幂等；第二名和已注销账号跳过。DB-14 00:05 冻结入口在同一事务调用，首次启用补授当前次月剩余有效期。
 - 资格窗口只叠加三项：业务成功积分事件的 `level_snapshot = 4` 并追加 +5、首次陪审投票冻结 Lv4 / 3 票、`get_my_level_benefits()` 返回 Lv4 匿名治理统计。月底 00:00 后按窗口自然失效，下次刷新补记 `reclaimed_at`。
 - `get_my_level_benefits().level`、排行榜 `current_level`、复核意见门槛和管理员候选仍按累计积分等级；体验不写 `profiles`、`admin_terms` 或 `admin_rotation_candidates`。累计 Lv4 的资格保留审计，但到期不降低永久权益。
+
+## DB-23（P2-A）社区自治与图鉴审核极简规则
+
+- **软撤销与公开可见性**：`clothes` 与 `suits` 新增 `reverted_at` 字段，公开 SELECT policy 仅返回 `reverted_at is null`；名称唯一约束改为部分唯一索引（`where reverted_at is null`），支持管理员事后撤销错误新建记录且不破坏历史贡献/积分外键，撤销后允许重新提交同名数据。
+- **新增受控事实表（全部强制 RLS、客户端零直写、外键全索引）**：
+  - `unified_review_checks`：普通用户一人一票核对记录（`confirm` / `flag`），`UNIQUE(target_type, target_key, user_id)`。
+  - `unified_review_actions`：透明审核留痕与前后快照（`approve` / `reject` / `permanent_block` / `revert`），支撑任意其他有效管理员或站长一键撤销还原。
+  - `unified_permanent_blocks` / `unified_permanent_block_signatures`：永久删除/拉黑双签事实（普通管理员 2 人确认、站长单人执行）及防重提阻断键。
+  - `admin_removal_votes`：管理员过半数（3 人）联名罢免投票事实，`UNIQUE(term_id, voter_user_id)` 且禁止自罢。
+- **积分前向收口（不翻老账）**：`points_ledger` 扩展 `review_check_id`（`review_check`, `+2`）、`review_action_id`（`admin_review`, `+2`）、`pending_suit_id`（`suit_contribution`, `+10`）；停用新 `level_bonus` 追加、报错自动倒扣与月榜首 Lv4 体验新授予，历史流水与审计原样保留。
+- **公开受控 RPC（全部 `SECURITY DEFINER` + 空 `search_path`）**：
+  - `submit_clothing_contribution(...)`（3 人一致自动入库含纯散件）、`submit_suit_contribution(text)`（3 人同名自动入库）、`submit_correction_request_with_evidence(...)`（截图改为可选、新报错直接进待核对大厅）。
+  - `list_unified_review_queue(text)`、`cast_review_check(text,text,text,text)`、`admin_review_action(text,text,text,text)`、`admin_permanent_block(text,text,text)`。
+  - `list_recent_admin_decisions(integer)`、`revert_admin_review_decision(uuid,text)`、`list_current_admins()`、`vote_remove_admin(uuid,text)`、`get_current_admin_capabilities()`。
+- **月度管理员自动产生**：`rotate_monthly_admins_if_due` 与 `fill_monthly_admin_vacancies` 简化为每月 1 日自动授予上月冻结榜前 5 名（有实际有效正向贡献且未注销），取消 Lv2 门槛、5 次行为门槛和月中顺延补位；`homepage_monthly_thanks` 同步对齐有效贡献条件。
