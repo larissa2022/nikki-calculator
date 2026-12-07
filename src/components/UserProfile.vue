@@ -2,20 +2,16 @@
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { supabase } from '../api/supabase'
 import { fetchMyLevelBenefits } from '../api/pointsService.js'
-import { getDisplayUsername, getUserRankAndPrivilege } from '../composables/useUserPrivilege'
-import UserLevelProgress from './UserLevelProgress.vue'
-import LevelBenefitsPanel from './LevelBenefitsPanel.vue'
+import { USER_LEVELS, getDisplayUsername, getUserRankAndPrivilege } from '../composables/useUserPrivilege'
 import {
   fetchMyRejectedClothingSubmissions,
   leaveCurrentAdminTerm
 } from '../api/adminCapabilitiesService'
 
-// 🌟 1. 严格的代码管理：只接收父组件传来的 profileData
 const props = defineProps({
   profileData: { type: Object, default: () => ({}) },
   adminCapabilities: { type: Object, default: () => ({}) }
 })
-// 🌟 2. 严格的代码管理：不越级请求数据，只向父组件汇报“我要刷新数据”
 const emit = defineEmits(['refresh-data', 'profile-updated'])
 
 const localProfile = ref(null)
@@ -27,12 +23,35 @@ const pointsLoadError = ref(false)
 const myRank = computed(() => (
   totalPoints.value === null ? null : getUserRankAndPrivilege(totalPoints.value)
 ))
+const levelMilestones = USER_LEVELS.filter(level => level.level > 0)
+
 const newUsername = ref('')
 const isUpdatingName = ref(false)
 const isModalOpen = ref(false)
+const isMilestoneModalOpen = ref(false)
 const rejectedSubmissions = ref([])
-const rejectedExpanded = ref(false) // 仅移动端生效的折叠状态
+const activeDetailTab = ref('points')
 let pointsRequestId = 0
+
+const sourceLabels = {
+  clothing_contribution: '新部件入库 / 补空白',
+  suit_contribution: '新套装入库',
+  correction_request: '图鉴纠错通过',
+  review_check: '参与核对通过',
+  admin_review: '管理员快速审核',
+  re_review_candidate: '历史重审修正',
+  jury_vote: '历史陪审投票',
+  level_bonus: '历史等级奖励',
+  reversal: '历史积分扣回'
+}
+
+const formatDate = value => {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
+}
 
 watch(
   () => props.profileData,
@@ -43,7 +62,6 @@ watch(
 
 const loadPoints = async () => {
   const requestId = ++pointsRequestId
-
   if (!props.profileData?.id) {
     totalPoints.value = null
     levelBenefits.value = null
@@ -85,7 +103,7 @@ const loadRejectedSubmissions = async () => {
 }
 
 const leaveAdminTerm = async () => {
-  if (!window.confirm('确认退出当前普通管理员任期吗？退出后系统会按月初候选顺序补位。')) return
+  if (!window.confirm('确认退出本月管理员权限吗？')) return
   try {
     await leaveCurrentAdminTerm()
     emit('refresh-data')
@@ -100,34 +118,28 @@ onBeforeUnmount(() => { pointsRequestId++ })
 
 const updateUsername = async () => {
   const cleanName = newUsername.value.trim()
-  if (!cleanName) return alert('用户名不能为空！')
-  if (cleanName.startsWith('匿名搭配师_')) return alert('不能使用系统保留的匿名格式哦！')
+  if (!cleanName) return alert('代号不能为空')
+  if (cleanName.startsWith('匿名搭配师_')) return alert('不能使用系统保留格式')
 
   isUpdatingName.value = true
   try {
     const { data, error } = await supabase.rpc('update_profile_username', {
       p_username: cleanName
     })
-
     if (error) {
-      if (error.code === '23505') throw new Error(`代号 "${cleanName}" 已被抢注，换一个霸气点的名字吧！`)
+      if (error.code === '23505') throw new Error(`代号 "${cleanName}" 已被使用`)
       throw error
     }
-
-    if (!data) throw new Error('代号没有保存成功，请稍后重试')
+    if (!data) throw new Error('保存失败，请稍后重试')
 
     const updatedProfile = Array.isArray(data) ? data[0] : data
     localProfile.value = { ...props.profileData, ...updatedProfile }
-    
-    alert('🎉 代号修改成功！')
     newUsername.value = ''
-    isModalOpen.value = false 
-    
+    isModalOpen.value = false
     emit('profile-updated', localProfile.value)
     emit('refresh-data')
-    
   } catch (err) {
-    alert('❌ 修改失败：' + err.message)
+    alert('修改失败：' + err.message)
   } finally {
     isUpdatingName.value = false
   }
@@ -137,138 +149,443 @@ const openEditModal = () => {
   newUsername.value = displayProfile.value?.username || ''
   isModalOpen.value = true
 }
+
+const pointsEntries = computed(() => levelBenefits.value?.pointsEntries || [])
+const contributions = computed(() => levelBenefits.value?.contributions || [])
 </script>
 
 <template>
-  <div class="space-y-6" v-if="displayProfile">
-    <section v-if="adminCapabilities.term_id" class="rounded-2xl border border-purple-100 bg-purple-50 p-5 shadow-sm">
-      <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-        <div>
-          <h3 class="font-black text-purple-900">当前普通管理员任期</h3>
-          <p class="mt-1 text-sm font-bold text-purple-700">
-            {{ adminCapabilities.term_source === 'monthly' ? '月度轮值' : (adminCapabilities.term_source === 'manual' ? '手动授予' : '旧管理员过渡') }}
-            · 至 {{ new Date(adminCapabilities.term_ends_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}
-          </p>
+  <section v-if="displayProfile" class="profile-shell">
+    <!-- 顶部单张紧凑英雄卡（合并代号 + 荣誉等级 + 累计积分 + 进度条，零重复） -->
+    <div class="hero-card">
+      <div class="hero-top">
+        <div class="hero-name-wrap">
+          <strong class="hero-name">{{ getDisplayUsername(displayProfile) }}</strong>
+          <button type="button" class="edit-chip" @click="openEditModal">修改</button>
         </div>
-        <button class="rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs font-black text-purple-700" @click="leaveAdminTerm">退出任期</button>
+        <div class="hero-points" aria-live="polite">
+          <span v-if="isPointsLoading" class="pts-muted">…</span>
+          <button v-else-if="pointsLoadError" type="button" class="edit-chip" @click="loadPoints">重试</button>
+          <strong v-else>{{ totalPoints ?? 0 }} <small>分</small></strong>
+        </div>
       </div>
-    </section>
 
-    <section v-if="rejectedSubmissions.length" class="rejected-card rounded-2xl border border-amber-100 bg-amber-50 p-5 shadow-sm">
-      <h3 class="font-black text-amber-900">需要重新提交的服装资料</h3>
-      <button type="button" class="rejected-toggle" :aria-expanded="rejectedExpanded" @click="rejectedExpanded = !rejectedExpanded">
-        {{ rejectedExpanded ? '收起' : `查看 ${rejectedSubmissions.length} 条驳回原因` }}
+      <div v-if="myRank" class="hero-rank-row">
+        <button type="button" class="rank-pill" @click="isMilestoneModalOpen = true">
+          <span>{{ myRank.badgeIcon }}</span>
+          <strong>Lv{{ myRank.level }} {{ myRank.title }}</strong>
+          <small>›</small>
+        </button>
+        <span class="rank-next">
+          {{ myRank.isMaxLevel ? '最高荣誉' : `距 ${myRank.nextTitle} 差 ${myRank.pointsToNext} 分` }}
+        </span>
+      </div>
+
+      <div v-if="myRank" class="progress-bar" role="progressbar" :aria-valuenow="myRank.progressPercent" aria-valuemin="0" aria-valuemax="100">
+        <span :style="{ width: `${myRank.progressPercent}%` }"></span>
+      </div>
+
+      <div class="rule-strip">新入库 +10 · 补录/纠错 +5 · 核对 +2 · 全员一人一票</div>
+
+      <div v-if="adminCapabilities.term_id" class="term-strip">
+        <span>🛡️ 本月管理员 · 至 {{ formatDate(adminCapabilities.term_ends_at) }}</span>
+        <button type="button" class="term-leave" @click="leaveAdminTerm">退出</button>
+      </div>
+    </div>
+
+    <!-- 中间简洁分段 Tab -->
+    <div class="detail-tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeDetailTab === 'points'"
+        class="detail-tab"
+        :class="{ active: activeDetailTab === 'points' }"
+        @click="activeDetailTab = 'points'"
+      >
+        积分明细 ({{ pointsEntries.length }})
       </button>
-      <div class="rejected-body" :class="{ expanded: rejectedExpanded }">
-      <p class="mt-1 text-xs font-bold text-amber-700">以下申请已被可逆驳回。请按原因修正后，从录入入口重新提交；历史记录不会删除。</p>
-      <div class="mt-4 space-y-3">
-        <article v-for="item in rejectedSubmissions" :key="item.pending_id" class="rounded-xl bg-white p-4">
-          <div class="font-black text-slate-800">{{ item.name || '未命名服装' }} · {{ item.category }} · {{ item.game_id }}</div>
-          <div class="mt-1 text-sm font-bold text-rose-600">驳回原因：{{ item.reason }}</div>
-        </article>
-      </div>
-      </div>
-    </section>
-    <section class="profile-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 relative overflow-hidden">
-      <div class="profile-bar absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-pink-400 to-purple-500"></div>
-      <h3 class="profile-title text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
-        <span>✨</span> 我的搭配师档案
-      </h3>
-      
-      <div class="profile-stats grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="stat-card stat-name p-4 rounded-xl bg-slate-50 border border-slate-100 relative group">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-xs font-bold text-slate-400">当前代号</span>
-            <button @click="openEditModal" class="text-xs font-bold text-pink-500 bg-pink-50 px-2 py-1 rounded-md hover:bg-pink-500 hover:text-white transition-colors cursor-pointer">
-              ✏️ 修改
-            </button>
-          </div>
-          <div class="text-lg font-black text-pink-500 truncate">{{ getDisplayUsername(displayProfile) }}</div>
-          <div v-if="!displayProfile.username" class="mt-1 text-[10px] font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded w-fit">尚未设置专属代号</div>
-        </div>
-        
-        <div class="stat-card p-4 rounded-xl bg-slate-50 border border-slate-100">
-          <div class="text-xs font-bold text-slate-400 mb-1">社区头衔</div>
-          <div v-if="isPointsLoading" class="text-lg font-black text-slate-400">正在计算…</div>
-          <div v-else-if="pointsLoadError" class="text-lg font-black text-slate-400">暂不可用</div>
-          <template v-else>
-            <div class="text-lg font-black text-slate-700">{{ myRank?.title }}</div>
-            <div class="mt-1 text-[11px] font-bold text-slate-500">陪审票权：{{ levelBenefits?.voteWeight ?? myRank?.voteWeight ?? 1 }} 票；有效业务奖励额外 +{{ levelBenefits?.bonusPerEvent ?? myRank?.bonusPoints ?? 0 }} 分</div>
-          </template>
-        </div>
-        
-        <div class="stat-card p-4 rounded-xl bg-slate-50 border border-slate-100" aria-live="polite">
-          <div class="text-xs font-bold text-slate-400 mb-1">累计积分</div>
-          <div v-if="isPointsLoading" class="text-lg font-black text-slate-400">读取中…</div>
-          <template v-else-if="pointsLoadError">
-            <div class="text-sm font-black text-rose-500">积分暂时无法读取</div>
-            <button type="button" class="mt-2 text-[11px] font-bold text-purple-600 hover:text-purple-800 cursor-pointer" @click="loadPoints">
-              重新读取
-            </button>
-          </template>
-          <template v-else>
-            <div class="text-lg font-black text-purple-600">{{ totalPoints }} 分</div>
-            <div class="mt-1 text-[11px] font-bold text-slate-500">来自积分流水汇总</div>
-          </template>
-        </div>
-      </div>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeDetailTab === 'contributions'"
+        class="detail-tab"
+        :class="{ active: activeDetailTab === 'contributions' }"
+        @click="activeDetailTab = 'contributions'"
+      >
+        我的贡献 ({{ contributions.length }})
+      </button>
+      <button
+        v-if="rejectedSubmissions.length"
+        type="button"
+        role="tab"
+        :aria-selected="activeDetailTab === 'rejected'"
+        class="detail-tab detail-tab--warn"
+        :class="{ active: activeDetailTab === 'rejected' }"
+        @click="activeDetailTab = 'rejected'"
+      >
+        待修改 ({{ rejectedSubmissions.length }})
+      </button>
+    </div>
 
-      <UserLevelProgress v-if="totalPoints !== null" :total-points="totalPoints" />
-      <LevelBenefitsPanel v-if="levelBenefits" :benefits="levelBenefits" />
-    </section>
+    <!-- 唯一内滚明细区（单屏零整页滚动） -->
+    <div class="detail-scroll">
+      <template v-if="activeDetailTab === 'points'">
+        <p v-if="isPointsLoading" class="empty-tip">读取中…</p>
+        <p v-else-if="pointsEntries.length === 0" class="empty-tip">暂无积分记录</p>
+        <ul v-else class="compact-list">
+          <li v-for="(entry, index) in pointsEntries" :key="`${entry.occurred_at}-${index}`">
+            <span class="item-label">{{ sourceLabels[entry.source_type] || '积分事件' }}</span>
+            <time>{{ formatDate(entry.occurred_at) }}</time>
+            <strong :class="{ negative: Number(entry.delta) < 0 }">
+              {{ Number(entry.delta) > 0 ? '+' : '' }}{{ entry.delta }}
+            </strong>
+          </li>
+        </ul>
+      </template>
 
+      <template v-else-if="activeDetailTab === 'contributions'">
+        <p v-if="contributions.length === 0" class="empty-tip">暂无有效贡献记录</p>
+        <ul v-else class="compact-list">
+          <li v-for="(entry, index) in contributions" :key="`${entry.contributed_at}-${index}`">
+            <span class="item-label">{{ entry.clothes_name }} · {{ entry.category || '未分类' }}</span>
+            <time>{{ formatDate(entry.contributed_at) }}</time>
+            <strong>#{{ entry.contribution_rank || '-' }}</strong>
+          </li>
+        </ul>
+      </template>
+
+      <template v-else-if="activeDetailTab === 'rejected'">
+        <ul class="compact-list">
+          <li v-for="item in rejectedSubmissions" :key="item.pending_id" class="rejected-row">
+            <div>
+              <strong>{{ item.name || '未命名服装' }} · {{ item.category }} #{{ item.game_id }}</strong>
+              <p>退回原因：{{ item.reason }}</p>
+            </div>
+          </li>
+        </ul>
+      </template>
+    </div>
+
+    <!-- 改名弹窗 -->
     <Teleport to="body">
       <div v-if="isModalOpen" class="modal-overlay" @click.self="isModalOpen = false">
         <div class="modal-content">
-          <button @click="isModalOpen = false" class="close-btn">✕</button>
-          
-          <h3 class="text-lg font-black text-slate-800 mb-2 flex items-center gap-2">
-            <span>🏷️</span> 设置专属代号
-          </h3>
-          <p class="text-xs font-bold text-slate-400 mb-6 leading-relaxed">代号具有全站唯一性，设置后将展示在您的图鉴贡献榜中。</p>
-          
-          <div class="flex flex-col gap-4">
-            <input 
-              type="text" 
-              v-model="newUsername" 
-              placeholder="输入新昵称 (不可重复)" 
-              class="custom-input" 
-              @keyup.enter="updateUsername"
-            />
-            <button @click="updateUsername" :disabled="isUpdatingName" class="btn-primary">
-              {{ isUpdatingName ? '保存中...' : '确认修改' }}
-            </button>
+          <div class="modal-head">
+            <h3>修改专属代号</h3>
+            <button type="button" class="close-btn" @click="isModalOpen = false">✕</button>
           </div>
+          <input
+            type="text"
+            v-model="newUsername"
+            placeholder="输入新代号（全站唯一）"
+            class="custom-input"
+            @keyup.enter="updateUsername"
+          />
+          <button type="button" @click="updateUsername" :disabled="isUpdatingName" class="btn-primary">
+            {{ isUpdatingName ? '保存中…' : '确认修改' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 级荣誉里程碑轻弹窗 -->
+      <div v-if="isMilestoneModalOpen" class="modal-overlay" @click.self="isMilestoneModalOpen = false">
+        <div class="modal-content">
+          <div class="modal-head">
+            <h3>荣誉等级里程碑</h3>
+            <button type="button" class="close-btn" @click="isMilestoneModalOpen = false">✕</button>
+          </div>
+          <ul class="milestone-list">
+            <li v-for="lv in levelMilestones" :key="lv.level" :class="{ unlocked: (myRank?.level || 0) >= lv.level }">
+              <span>{{ lv.badgeIcon }} Lv{{ lv.level }} · {{ lv.title }}</span>
+              <strong>{{ lv.threshold }} 分</strong>
+            </li>
+          </ul>
         </div>
       </div>
     </Teleport>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 9999; backdrop-filter: blur(4px); }
-.modal-content { background: white; padding: 30px; border-radius: 24px; width: 90%; max-width: 400px; position: relative; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-.close-btn { position: absolute; top: 16px; right: 16px; color: #94a3b8; font-weight: bold; font-size: 16px; cursor: pointer; background: none; border: none; transition: 0.2s; }
-.close-btn:hover { color: #1e293b; transform: scale(1.1); }
-.custom-input { width: 100%; padding: 14px; border: 2px solid #f1f5f9; border-radius: 12px; font-size: 14px; font-weight: bold; outline: none; transition: 0.2s; background: #f8fafc; color: #1e293b; }
-.custom-input:focus { border-color: #f472b6; background: white; box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.1); }
-.btn-primary { width: 100%; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, #f472b6 0%, #d946ef 100%); color: white; border: none; font-weight: 900; font-size: 15px; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 15px rgba(244, 114, 182, 0.3); }
-.btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(244, 114, 182, 0.4); }
-.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-@keyframes popIn { 0% { opacity: 0; transform: scale(0.95) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
-.rejected-toggle { display: none; }
+.profile-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 8px;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+}
 
-@media (max-width: 767px) {
-  .rejected-card { padding: 12px; }
-  .rejected-toggle { display: inline-block; margin-top: 6px; padding: 6px 12px; min-height: 32px; border: 1px solid #fde68a; border-radius: 999px; background: #fff; color: #b45309; font-size: 12px; font-weight: 800; cursor: pointer; }
-  .rejected-body { display: none; }
-  .rejected-body.expanded { display: block; }
-  /* 拍平外层卡片套娃 */
-  .profile-card { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
-  .profile-bar, .profile-title { display: none; }
-  .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .stat-card { padding: 10px 12px; }
-  .stat-name { grid-column: 1 / -1; }
-  .modal-content { padding: 20px; }
+.hero-card {
+  flex-shrink: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #f3e6ee;
+  box-shadow: 0 4px 12px rgba(219, 39, 119, 0.05);
+  display: grid;
+  gap: 8px;
+}
+
+.hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hero-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hero-name {
+  font-size: 17px;
+  font-weight: 900;
+  color: #db2777;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-chip {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: #fdf2f8;
+  color: #db2777;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hero-points strong {
+  font-size: 20px;
+  font-weight: 900;
+  color: #7c3aed;
+}
+.hero-points small { font-size: 12px; font-weight: 800; }
+.pts-muted { color: #94a3b8; font-weight: 800; }
+
+.hero-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #e9d5ff;
+  border-radius: 999px;
+  background: #faf5ff;
+  color: #6d28d9;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rank-pill strong { font-weight: 900; }
+.rank-pill small { opacity: 0.7; }
+.rank-next { font-size: 11px; font-weight: 700; color: #64748b; }
+
+.progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+.progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a855f7, #ec4899);
+}
+
+.rule-strip {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-align: center;
+  padding-top: 2px;
+}
+
+.term-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 800;
+}
+.term-leave {
+  border: 1px solid #ddd6fe;
+  background: #fff;
+  color: #6d28d9;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.detail-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.detail-tab {
+  flex: 1;
+  padding: 7px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.detail-tab.active {
+  border-color: #7c3aed;
+  background: #7c3aed;
+  color: #fff;
+}
+.detail-tab--warn { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+.detail-tab--warn.active { background: #d97706; border-color: #d97706; color: #fff; }
+
+.detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #fff;
+  border: 1px solid #f1f5f9;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.empty-tip {
+  margin: 20px 0;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.compact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.compact-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 12px;
+}
+
+.item-label {
+  color: #334155;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-list time { color: #94a3b8; font-size: 11px; }
+.compact-list strong { color: #7c3aed; font-weight: 900; }
+.compact-list strong.negative { color: #e11d48; }
+
+.rejected-row { grid-template-columns: 1fr !important; background: #fffbeb !important; }
+.rejected-row strong { display: block; color: #1e293b; font-size: 13px; }
+.rejected-row p { margin: 3px 0 0; color: #be123c; font-size: 12px; font-weight: 700; }
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 16px;
+}
+
+.modal-content {
+  width: 100%;
+  max-width: 360px;
+  background: #fff;
+  border-radius: 18px;
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-head h3 { margin: 0; font-size: 15px; font-weight: 900; color: #0f172a; }
+.close-btn { border: 0; background: transparent; font-size: 16px; color: #64748b; cursor: pointer; }
+.custom-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #f1f5f9;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.btn-primary {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.milestone-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.milestone-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 800;
+}
+.milestone-list li.unlocked {
+  background: #faf5ff;
+  color: #6d28d9;
 }
 </style>

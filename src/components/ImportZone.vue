@@ -420,7 +420,7 @@ const handleImport = () => {
           </label>
         </div>
         <div class="code-import-tip">
-          系统会按“{{ codeImportCategory }} + 短编号”匹配图鉴，成功匹配后加入你的衣柜。
+          按“{{ codeImportCategory }} + 短编号”匹配并加入衣柜
         </div>
       </div>
 
@@ -431,36 +431,36 @@ const handleImport = () => {
 
     <Teleport to="body">
       <Transition name="slide-up">
-        <div v-if="importStats.show" class="fixed inset-0 h-[100dvh] z-[150] bg-slate-50 flex flex-col">
+        <div v-if="importStats.show" class="fixed inset-0 h-[100dvh] z-[1100] bg-slate-50 flex flex-col overflow-hidden">
           
-          <div class="import-report-header bg-white px-4 py-3 border-b flex justify-between items-center sticky top-0 z-10 shadow-sm">
-            <h3 class="font-black text-lg text-slate-800 m-0">📊 录入结果报告</h3>
+          <div class="import-report-header bg-white px-4 py-3 border-b flex justify-between items-center shrink-0 shadow-sm">
+            <h3 class="font-black text-base text-slate-800 m-0">📊 录入结果</h3>
             <button class="btn btn-sm btn-ghost font-bold" @click="importStats.show = false">关闭</button>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-4 space-y-6 custom-scroll pb-24">
+          <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 custom-scroll">
             
-            <div class="grid grid-cols-3 gap-3">
-              <div class="text-center p-3 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 shadow-sm">
-                <span class="block text-xs font-bold mb-1">图鉴缺失</span>
-                <strong class="text-2xl font-black">{{ importStats.failCount }}</strong>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-rose-50 border border-rose-100 text-rose-600">
+                <span class="text-xs font-bold">缺失</span>
+                <strong class="text-base font-black">{{ importStats.failCount }}</strong>
               </div>
-              <div class="text-center p-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 shadow-sm">
-                <span class="block text-xs font-bold mb-1">新解锁</span>
-                <strong class="text-2xl font-black">{{ importStats.newCount }}</strong>
+              <div class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600">
+                <span class="text-xs font-bold">新增</span>
+                <strong class="text-base font-black">{{ importStats.newCount }}</strong>
               </div>
-              <div class="text-center p-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 shadow-sm">
-                <span class="block text-xs font-bold mb-1">已拥有</span>
-                <strong class="text-2xl font-black">{{ importStats.dupCount }}</strong>
+              <div class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600">
+                <span class="text-xs font-bold">已有</span>
+                <strong class="text-base font-black">{{ importStats.dupCount }}</strong>
               </div>
             </div>
 
             <MissingItemsQueue v-model="lastNotFoundNames" :availableSuits="availableSuits" :userId="props.userId" />
 
-            <div v-if="importStats.missingCodes.length > 0" class="space-y-3">
-              <div class="flex items-center gap-2 px-1">
+            <div v-if="importStats.missingCodes.length > 0" class="space-y-2">
+              <div class="flex items-center gap-1.5 px-1">
                 <span class="text-rose-500">⚠️</span>
-                <h4 class="font-black text-sm text-slate-700 m-0">未匹配到图鉴编号</h4>
+                <h4 class="font-black text-xs text-slate-700 m-0">未匹配编号（可点下方补录）</h4>
               </div>
               <div class="missing-code-grid">
                 <div v-for="item in importStats.missingCodes" :key="`${item.category}_${item.game_id}`" class="missing-code-card">
@@ -468,15 +468,12 @@ const handleImport = () => {
                   <strong>#{{ item.game_id }}</strong>
                 </div>
               </div>
-              <p class="missing-code-note">
-                这些编号未在正式图鉴中找到；如确认游戏内存在，可在下方补齐名称与属性后提交。
-              </p>
             </div>
 
-            <div v-if="importStats.conflictCodes.length > 0" class="space-y-3">
-              <div class="flex items-center gap-2 px-1">
+            <div v-if="importStats.conflictCodes.length > 0" class="space-y-2">
+              <div class="flex items-center gap-1.5 px-1">
                 <span class="text-amber-500">⚠️</span>
-                <h4 class="font-black text-sm text-slate-700 m-0">有些编号无法自动识别</h4>
+                <h4 class="font-black text-xs text-slate-700 m-0">重号未录入（请改用按名称录入）</h4>
               </div>
               <div class="missing-code-grid">
                 <div v-for="item in importStats.conflictCodes" :key="`${item.category}_${item.game_id}`" class="missing-code-card">
@@ -484,9 +481,6 @@ const handleImport = () => {
                   <strong>#{{ item.game_id }}</strong>
                 </div>
               </div>
-              <p class="missing-code-note">
-                图鉴中有多件服装使用这些编号，系统无法确定你要录入哪一件，因此没有加入衣柜。请改用“按名称录入”；其他可识别的编号会照常录入。
-              </p>
             </div>
 
             <MissingItemsQueue

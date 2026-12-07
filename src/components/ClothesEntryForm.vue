@@ -18,11 +18,16 @@ const props = defineProps({
   reviewMode: { type: Boolean, default: false },
   allowPendingReview: { type: Boolean, default: true },
   allowCreateSuit: { type: Boolean, default: true },
-  showRuleNote: { type: Boolean, default: true },
-  inlineValidation: { type: Boolean, default: false }
+  showRuleNote: { type: Boolean, default: false },
+  inlineValidation: { type: Boolean, default: false },
+  stepMode: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:suitSearchText', 'submit', 'create-suit', 'validation-error'])
+
+const currentStep = ref(1)
+const showBasicSection = computed(() => !props.stepMode || currentStep.value === 1)
+const showAttrSection = computed(() => !props.stepMode || currentStep.value === 2)
 
 const isSuitDropdownOpen = ref(false)
 let suitBlurTimer = null
@@ -177,19 +182,30 @@ const handleSubmit = () => {
 </script>
 
 <template>
-  <div class="mini-form-body">
-    <div v-if="showRuleNote" class="entry-rule-note">
-      新增服装按 <strong>分类部位 + 短编号</strong> 识别；特殊标签可选填。
+  <div class="mini-form-body" :class="{ 'mini-form-body--step': stepMode }">
+    <div v-if="stepMode" class="step-tabs" role="tablist">
+      <button type="button" role="tab" :aria-selected="currentStep === 1" class="step-tab" :class="{ active: currentStep === 1 }" @click="currentStep = 1">
+        ① 基础信息
+      </button>
+      <button type="button" role="tab" :aria-selected="currentStep === 2" class="step-tab" :class="{ active: currentStep === 2 }" @click="currentStep = 2">
+        ② 五维属性
+      </button>
     </div>
 
+    <div class="step-content">
+    <div v-if="showRuleNote && showBasicSection" class="entry-rule-note">
+      按分类 + 短编号识别，特殊标签选填
+    </div>
+
+    <template v-if="showBasicSection">
     <div class="form-row" style="grid-template-columns: 1fr;">
       <div v-if="isVisible('name')" class="form-group">
-        <label>服装名称 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></label>
-        <input type="text" v-model.trim="form.name" class="custom-input" placeholder="确认官方精准名称" :disabled="isReadonly('name')" />
+        <label>服装名称 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></label>
+        <input type="text" v-model.trim="form.name" class="custom-input" placeholder="官方名称" :disabled="isReadonly('name')" />
       </div>
       
       <div v-if="isVisible('suit')" class="form-group">
-        <label>套装状态 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></label>
+        <label>套装状态 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></label>
         <div class="searchable-select">
           <input 
             type="text" 
@@ -198,7 +214,7 @@ const handleSubmit = () => {
             @focus="!isReadonly('suit') && (isSuitDropdownOpen = true)"
             @blur="handleSuitBlur"
             @keydown.escape="isSuitDropdownOpen = false"
-            placeholder="🔍 搜索已有套装、输入新套装名，或选择套装状态"
+            placeholder="搜索/输入套装或选纯散件"
             class="search-input"
             :class="{'border-rose-200 bg-rose-50/30': !hasSuitStatus}"
             :readonly="isReadonly('suit')"
@@ -210,7 +226,7 @@ const handleSubmit = () => {
               <div v-for="s in filteredSuits" :key="s.id" class="option" @pointerdown.prevent="selectSuit(s)">《{{ s.name }}》</div>
               
               <div v-if="!hasSuitData && !cleanSuitSearchText" class="option empty-option">
-                暂无套装数据。可直接输入套装名后申请，也可选择“无关联套装”或“所属套装待确认”。
+                暂无套装，可直接输入新套装名或选纯散件
               </div>
 
               <div 
@@ -218,7 +234,7 @@ const handleSubmit = () => {
                 class="option bg-purple-50 text-purple-600 font-bold flex justify-between items-center border border-purple-100 hover:bg-purple-100"
                 @pointerdown.prevent="handleCreateSuit"
               >
-                <span class="text-xs">⚠️ 暂无《{{ cleanSuitSearchText }}》</span>
+                <span class="text-xs">暂无《{{ cleanSuitSearchText }}》</span>
                 <span class="bg-purple-500 text-white px-2 py-1 rounded-md text-xs shadow-sm">{{ suitNotFoundText }}</span>
               </div>
             </div>
@@ -229,13 +245,13 @@ const handleSubmit = () => {
     
     <div class="form-row three-cols">
       <div v-if="isVisible('category')" class="form-group">
-        <label>分类部位 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></label>
+        <label>分类部位 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></label>
         <select v-model="form.category" class="custom-input" :disabled="isReadonly('category')">
           <option v-for="cat in FULL_CATEGORIES" :key="cat">{{cat}}</option>
         </select>
       </div>
       <div v-if="isVisible('game_id')" class="form-group">
-        <label :class="{'text-rose-500': showGameIdWarning}">短编号(如001) <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></label>
+        <label :class="{'text-rose-500': showGameIdWarning}">短编号 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></label>
         <input
           type="text"
           :value="form.game_id"
@@ -244,12 +260,12 @@ const handleSubmit = () => {
           :class="{'border-rose-200 bg-rose-50/30': showGameIdWarning || !gameIdText}"
           inputmode="numeric"
           pattern="[0-9]*"
-          placeholder="请输入数字短编号"
+          placeholder="如 001"
           :disabled="isReadonly('game_id')"
         />
       </div>
       <div v-if="isVisible('stars')" class="form-group">
-        <label>星级 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></label>
+        <label>星级 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></label>
         <select v-model="form.stars" class="custom-input" :disabled="isReadonly('stars')">
           <option v-for="s in 6" :key="s" :value="s">{{s}} 星</option>
         </select>
@@ -258,15 +274,16 @@ const handleSubmit = () => {
     
     <div class="form-row">
       <div v-if="isVisible('tags')" class="form-group">
-        <label>特殊标签 <span :class="reviewMode ? 'review-mark' : 'optional-mark'">{{ reviewMode ? '请审核' : '选填' }}</span></label>
-        <input type="text" v-model="form.tags" class="custom-input" placeholder="如: 洛丽塔, 中式古典..." :disabled="isReadonly('tags')" />
+        <label>特殊标签 <span :class="reviewMode ? 'review-mark' : 'optional-mark'">{{ reviewMode ? '请核对' : '选填' }}</span></label>
+        <input type="text" v-model="form.tags" class="custom-input" placeholder="如：洛丽塔, 中式古典" :disabled="isReadonly('tags')" />
       </div>
     </div>
+    </template>
 
-    <div v-if="hasVisibleAttributeFields" class="flex flex-col gap-3 mt-2">
-      <div class="attribute-title">需要核对的属性 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请审核' : '必填' }}</span></div>
+    <div v-if="hasVisibleAttributeFields && showAttrSection" class="flex flex-col gap-2.5 mt-1">
+      <div v-if="!stepMode" class="attribute-title">五维属性 <span :class="reviewMode ? 'review-mark' : 'required-mark'">{{ reviewMode ? '请核对' : '*' }}</span></div>
       <template v-for="(pair, index) in ATTRIBUTE_PAIRS" :key="pair.key">
-        <div v-if="isVisible(`pair${index + 1}`)" class="grid grid-cols-2 gap-3">
+        <div v-if="isVisible(`pair${index + 1}`)" class="grid grid-cols-2 gap-2.5">
           <select v-model="form[pair.key]" class="custom-input !py-2" :disabled="isReadonly(pair.key)">
             <option v-for="opt in pair.options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
           </select>
@@ -279,11 +296,24 @@ const handleSubmit = () => {
 
     <slot name="admin-tips"></slot>
 
-    <div v-if="coreFieldMissingText" class="core-field-hint">
-      需补全：{{ coreFieldMissingText }}
+    <div v-if="coreFieldMissingText && (!stepMode || currentStep === 2)" class="core-field-hint">
+      待填：{{ coreFieldMissingText }}
+    </div>
     </div>
 
-    <button type="button" class="btn-submit-contrib w-full" @click="handleSubmit" :disabled="isSubmitting">
+    <div v-if="stepMode" class="step-footer">
+      <button v-if="currentStep === 1" type="button" class="btn-submit-contrib w-full !mt-0" @click="currentStep = 2">
+        下一步：填五维属性 →
+      </button>
+      <div v-else class="step-footer-row">
+        <button type="button" class="btn-step-back" @click="currentStep = 1">← 上一步</button>
+        <button type="button" class="btn-submit-contrib flex-1 !mt-0" @click="handleSubmit" :disabled="isSubmitting">
+          <span v-if="isSubmitting" class="loading loading-spinner loading-sm mr-2 inline-block"></span>
+          {{ isSubmitting ? submitLoadingText : submitText }}
+        </button>
+      </div>
+    </div>
+    <button v-else type="button" class="btn-submit-contrib w-full" @click="handleSubmit" :disabled="isSubmitting">
       <span v-if="isSubmitting" class="loading loading-spinner loading-sm mr-2 inline-block"></span>
       {{ isSubmitting ? submitLoadingText : submitText }}
     </button>
@@ -292,7 +322,15 @@ const handleSubmit = () => {
 
 <style scoped>
 /* 整合了原 AdminView 和 MissingQueue 共用的表单级 CSS */
-.mini-form-body { display: flex; flex-direction: column; gap: 12px; }
+.mini-form-body { display: flex; flex-direction: column; gap: 10px; }
+.mini-form-body--step { height: 100%; min-height: 0; overflow: hidden; }
+.step-tabs { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 3px; border-radius: 12px; background: #f1f5f9; }
+.step-tab { border: 0; border-radius: 9px; padding: 7px 8px; background: transparent; color: #64748b; font-size: 12px; font-weight: 900; cursor: pointer; }
+.step-tab.active { background: #fff; color: #db2777; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06); }
+.step-content { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.step-footer { flex-shrink: 0; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+.step-footer-row { display: flex; gap: 8px; }
+.btn-step-back { padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; color: #475569; font-size: 13px; font-weight: 800; cursor: pointer; }
 .form-row { display: grid; gap: 12px; }
 .form-row.three-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-group { display: flex; flex-direction: column; gap: 6px; }

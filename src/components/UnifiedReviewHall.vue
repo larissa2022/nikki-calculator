@@ -13,6 +13,7 @@ import {
   voteRemoveAdmin
 } from '../api/unifiedReviewService'
 import { getCorrectionFieldLabel } from '../utils/correctionRules'
+import { formatScoresForDisplay, formatScoresSummaryText } from '../utils/scoreDisplay'
 
 const props = defineProps({
   isLoggedIn: { type: Boolean, default: true },
@@ -85,19 +86,16 @@ const filterOptions = [
 ]
 
 const activeScoresList = computed(() => {
-  const scores = currentItem.value?.payload?.scores
-  if (!scores || typeof scores !== 'object') return []
-  return Object.entries(scores)
-    .filter(([, value]) => Number(value) > 0)
-    .map(([key, value]) => ({ key, value: Number(value) }))
+  const payload = currentItem.value?.payload
+  return formatScoresForDisplay(payload?.scores, payload?.category || '')
 })
 
 const formatSuitText = payload => {
-  if (!payload) return '无关联套装（纯散件）'
+  if (!payload) return '纯散件'
   if (payload.needs_suit_review) return '所属套装待确认'
   if (payload.suit_name) return `《${payload.suit_name}》`
   if (payload.temp_suit_name) return `新套装：${payload.temp_suit_name}`
-  return '无关联套装（纯散件）'
+  return '纯散件'
 }
 
 const formatDiffValue = (value, fieldKey) => {
@@ -105,11 +103,14 @@ const formatDiffValue = (value, fieldKey) => {
   if (fieldKey === 'suit' && typeof value === 'object') {
     if (value.needs_suit_review) return '所属套装待确认'
     if (value.temp_suit_name) return `新套装：${value.temp_suit_name}`
-    return value.suit_id ? `套装 ID: ${String(value.suit_id).slice(0, 8)}…` : '无关联套装（纯散件）'
+    return value.suit_id ? `已关联套装` : '纯散件'
+  }
+  if (fieldKey === 'scores' && typeof value === 'object') {
+    const category = currentItem.value?.payload?.category || ''
+    return formatScoresSummaryText(value, category)
   }
   if (typeof value === 'object') {
-    const entries = Object.entries(value).filter(([, v]) => Number(v) > 0)
-    return entries.length ? entries.map(([k, v]) => `${k}:${v}`).join(' / ') : JSON.stringify(value)
+    return formatScoresSummaryText(value, currentItem.value?.payload?.category || '')
   }
   return String(value)
 }
@@ -543,7 +544,7 @@ onMounted(() => {
     <div class="hall-body">
       <div v-if="!isLoggedIn" class="hall-empty">
         <strong>请先登录</strong>
-        <p>登录后即可核对新图鉴与纠错，每通过 1 条获得 +2 分。</p>
+        <p>登录后可参与核对（+2 分）</p>
       </div>
 
       <div v-else-if="errorMessage" class="hall-error">
@@ -556,8 +557,8 @@ onMounted(() => {
         <div v-if="isLoading" class="hall-empty">正在加载待核对内容…</div>
 
         <div v-else-if="queueItems.length === 0" class="hall-empty">
-          <strong>🎉 暂无待核对条目</strong>
-          <p>所有可核对的新录入与纠错都已处理完毕，感谢一起维护图鉴！</p>
+          <strong>🎉 暂无待核对</strong>
+          <p>当前队列已全部处理完毕</p>
         </div>
 
         <div
@@ -625,7 +626,8 @@ onMounted(() => {
               </div>
               <div v-if="activeScoresList.length" class="score-chips">
                 <span v-for="s in activeScoresList" :key="s.key" class="score-chip">
-                  {{ s.key }} <strong>{{ s.value }}</strong>
+                  <span>{{ s.label }}</span>
+                  <strong>{{ s.displayValue }}</strong>
                 </span>
               </div>
             </div>

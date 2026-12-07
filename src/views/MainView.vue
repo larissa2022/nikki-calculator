@@ -60,7 +60,7 @@ const currentTab = ref(normalizeMainTabForSession(
 ))
 
 const shellMainRef = ref(null)
-const isLockedTab = computed(() => ['calculator', 'wardrobe', 'suits', 'jury'].includes(currentTab.value))
+const isLockedTab = computed(() => ['calculator', 'wardrobe', 'suits', 'jury', 'profile'].includes(currentTab.value))
 const primaryNav = computed(() => getPrimaryNavKey(currentTab.value))
 const isWardrobeSection = computed(() => primaryNav.value === 'wardrobe')
 const isCommunitySubPage = computed(() => COMMUNITY_SUB_TABS.has(currentTab.value))
@@ -247,7 +247,6 @@ watch(
         <section class="hub-section">
           <div class="hub-intro">
             <h2>社区共建</h2>
-            <p>玩家一起维护图鉴准确度，所有贡献与审核按规则自动运转。</p>
           </div>
 
           <div class="hub-grid">
@@ -255,7 +254,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">✅</span>
               <span class="hub-card__body">
                 <strong>待核对大厅</strong>
-                <small>{{ currentUser ? '核对新图鉴与纠错，3人确认自动生效 (+2分)' : '登录后参与核对 (+2分)' }}</small>
+                <small>{{ currentUser ? '3人确认自动生效 · 核对 +2分' : '登录后参与核对' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -264,7 +263,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">🛠️</span>
               <span class="hub-card__body">
                 <strong>图鉴报错</strong>
-                <small>{{ currentUser ? '反馈数据错误（截图可选），通过得 +5 分' : '登录后提交图鉴纠错' }}</small>
+                <small>{{ currentUser ? '截图可选 · 通过 +5分' : '登录后提交纠错' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -273,7 +272,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">🏆</span>
               <span class="hub-card__body">
                 <strong>积分排行</strong>
-                <small>{{ currentUser ? '总榜、当月榜与上月冻结榜' : '登录后查看社区榜单' }}</small>
+                <small>{{ currentUser ? '总榜 / 当月 / 上月榜' : '登录后查看榜单' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -282,7 +281,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">🌟</span>
               <span class="hub-card__body">
                 <strong>贡献名录</strong>
-                <small>查看图鉴补录与共建署名</small>
+                <small>图鉴共建署名</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -291,7 +290,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">💡</span>
               <span class="hub-card__body">
                 <strong>优化建议</strong>
-                <small>查看公开需求或点赞支持</small>
+                <small>提需求与点赞排序</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -369,7 +368,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">✨</span>
               <span class="hub-card__body">
                 <strong>个人中心</strong>
-                <small>昵称设置、累计积分、等级权益与被驳回记录</small>
+                <small>代号、积分与贡献记录</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -378,7 +377,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">📖</span>
               <span class="hub-card__body">
                 <strong>关于项目</strong>
-                <small>了解搭配器与图鉴共建说明</small>
+                <small>项目说明</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -387,7 +386,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">💖</span>
               <span class="hub-card__body">
                 <strong>自愿打赏</strong>
-                <small>搭配器持续免费，欢迎随心支持服务器费用</small>
+                <small>支持服务器与维护</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
