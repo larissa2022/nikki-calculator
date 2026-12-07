@@ -1,7 +1,8 @@
 <script setup>
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 const imageFailures = reactive({ wechat: false, alipay: false })
+const activeChannel = ref('wechat') // 仅移动端生效的二选一切换
 const channels = [
   { key: 'wechat', name: '微信', image: '/donation/wechat-qr.png', accent: 'wechat' },
   { key: 'alipay', name: '支付宝', image: '/donation/alipay-qr.png', accent: 'alipay' }
@@ -17,8 +18,20 @@ const channels = [
       <span>打赏资金主要用于服务器、域名、存储和日常维护。</span>
     </header>
 
+    <div class="channel-switch" role="tablist" aria-label="打赏方式">
+      <button
+        v-for="channel in channels"
+        :key="channel.key"
+        type="button"
+        role="tab"
+        :aria-selected="activeChannel === channel.key"
+        :class="{ active: activeChannel === channel.key }"
+        @click="activeChannel = channel.key"
+      >{{ channel.name }}打赏</button>
+    </div>
+
     <div class="channel-grid">
-      <article v-for="channel in channels" :key="channel.key" :class="channel.accent">
+      <article v-for="channel in channels" :key="channel.key" :class="[channel.accent, { 'channel-active': activeChannel === channel.key }]">
         <div class="channel-title">
           <span>{{ channel.key === 'wechat' ? '💬' : '💙' }}</span>
           <div><small>使用对应应用识别</small><h3>{{ channel.name }}</h3></div>
@@ -65,4 +78,19 @@ article.alipay { border-top: 4px solid #0ea5e9; }
 .qr-missing small { color: #94a3b8; font-size: 10px; font-weight: 700; line-height: 1.6; }
 article > p { margin: 12px 0 0; color: #64748b; font-size: 10px; font-weight: 700; text-align: center; }
 @media (max-width: 680px) { .channel-grid { grid-template-columns: 1fr; } }
+.channel-switch { display: none; }
+@media (max-width: 767px) {
+  .donation-page { padding: 0 0 12px; }
+  header > p, h2 { display: none; }
+  header strong { margin-top: 0; font-size: 13px; }
+  header span { font-size: 12px; }
+  .channel-switch { display: flex; gap: 4px; margin-top: 12px; padding: 3px; border-radius: 999px; background: var(--nk-pink-50, #fff7fa); border: 1px solid var(--nk-line, #f3e6ee); }
+  .channel-switch button { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--nk-text-soft, #8a8091); font-size: 13px; font-weight: 800; cursor: pointer; }
+  .channel-switch button.active { background: #fff; color: var(--nk-primary, #db2777); box-shadow: 0 3px 10px rgba(190, 120, 160, 0.12); }
+  .channel-grid { grid-template-columns: 1fr; gap: 0; margin-top: 10px; }
+  article:not(.channel-active) { display: none; }
+  article { padding: 14px; border-radius: 16px; }
+  .qr-frame { max-width: 220px; margin-inline: auto; }
+  article > p { font-size: 12px; }
+}
 </style>

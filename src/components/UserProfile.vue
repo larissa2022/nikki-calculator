@@ -31,6 +31,7 @@ const newUsername = ref('')
 const isUpdatingName = ref(false)
 const isModalOpen = ref(false)
 const rejectedSubmissions = ref([])
+const rejectedExpanded = ref(false) // 仅移动端生效的折叠状态
 let pointsRequestId = 0
 
 watch(
@@ -153,8 +154,12 @@ const openEditModal = () => {
       </div>
     </section>
 
-    <section v-if="rejectedSubmissions.length" class="rounded-2xl border border-amber-100 bg-amber-50 p-5 shadow-sm">
+    <section v-if="rejectedSubmissions.length" class="rejected-card rounded-2xl border border-amber-100 bg-amber-50 p-5 shadow-sm">
       <h3 class="font-black text-amber-900">需要重新提交的服装资料</h3>
+      <button type="button" class="rejected-toggle" :aria-expanded="rejectedExpanded" @click="rejectedExpanded = !rejectedExpanded">
+        {{ rejectedExpanded ? '收起' : `查看 ${rejectedSubmissions.length} 条驳回原因` }}
+      </button>
+      <div class="rejected-body" :class="{ expanded: rejectedExpanded }">
       <p class="mt-1 text-xs font-bold text-amber-700">以下申请已被可逆驳回。请按原因修正后，从录入入口重新提交；历史记录不会删除。</p>
       <div class="mt-4 space-y-3">
         <article v-for="item in rejectedSubmissions" :key="item.pending_id" class="rounded-xl bg-white p-4">
@@ -162,15 +167,16 @@ const openEditModal = () => {
           <div class="mt-1 text-sm font-bold text-rose-600">驳回原因：{{ item.reason }}</div>
         </article>
       </div>
+      </div>
     </section>
-    <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 relative overflow-hidden">
-      <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-pink-400 to-purple-500"></div>
-      <h3 class="text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
+    <section class="profile-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 relative overflow-hidden">
+      <div class="profile-bar absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-pink-400 to-purple-500"></div>
+      <h3 class="profile-title text-lg font-black text-slate-800 mb-6 flex items-center gap-2">
         <span>✨</span> 我的搭配师档案
       </h3>
       
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 relative group">
+      <div class="profile-stats grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="stat-card stat-name p-4 rounded-xl bg-slate-50 border border-slate-100 relative group">
           <div class="flex justify-between items-center mb-1">
             <span class="text-xs font-bold text-slate-400">当前代号</span>
             <button @click="openEditModal" class="text-xs font-bold text-pink-500 bg-pink-50 px-2 py-1 rounded-md hover:bg-pink-500 hover:text-white transition-colors cursor-pointer">
@@ -181,7 +187,7 @@ const openEditModal = () => {
           <div v-if="!displayProfile.username" class="mt-1 text-[10px] font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded w-fit">尚未设置专属代号</div>
         </div>
         
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="stat-card p-4 rounded-xl bg-slate-50 border border-slate-100">
           <div class="text-xs font-bold text-slate-400 mb-1">社区头衔</div>
           <div v-if="isPointsLoading" class="text-lg font-black text-slate-400">正在计算…</div>
           <div v-else-if="pointsLoadError" class="text-lg font-black text-slate-400">暂不可用</div>
@@ -191,7 +197,7 @@ const openEditModal = () => {
           </template>
         </div>
         
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100" aria-live="polite">
+        <div class="stat-card p-4 rounded-xl bg-slate-50 border border-slate-100" aria-live="polite">
           <div class="text-xs font-bold text-slate-400 mb-1">累计积分</div>
           <div v-if="isPointsLoading" class="text-lg font-black text-slate-400">读取中…</div>
           <template v-else-if="pointsLoadError">
@@ -250,4 +256,19 @@ const openEditModal = () => {
 .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(244, 114, 182, 0.4); }
 .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 @keyframes popIn { 0% { opacity: 0; transform: scale(0.95) translateY(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+.rejected-toggle { display: none; }
+
+@media (max-width: 767px) {
+  .rejected-card { padding: 12px; }
+  .rejected-toggle { display: inline-block; margin-top: 6px; padding: 6px 12px; min-height: 32px; border: 1px solid #fde68a; border-radius: 999px; background: #fff; color: #b45309; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .rejected-body { display: none; }
+  .rejected-body.expanded { display: block; }
+  /* 拍平外层卡片套娃 */
+  .profile-card { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+  .profile-bar, .profile-title { display: none; }
+  .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat-card { padding: 10px 12px; }
+  .stat-name { grid-column: 1 / -1; }
+  .modal-content { padding: 20px; }
+}
 </style>

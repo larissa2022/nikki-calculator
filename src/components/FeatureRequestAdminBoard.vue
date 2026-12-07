@@ -13,6 +13,9 @@ const errorMessage = ref('')
 const notice = ref('')
 const actionId = ref('')
 const forms = reactive({})
+// 移动端默认折叠处理面板（仅 CSS 在 <768px 生效）
+const openPanels = reactive({})
+const togglePanel = requestId => { openPanels[requestId] = !openPanels[requestId] }
 
 const ensureForm = requestId => {
   if (!forms[requestId]) forms[requestId] = { action: '', reason: '', publicResponse: '', duplicateOf: '' }
@@ -96,7 +99,8 @@ onMounted(() => { void load() })
       </div>
       <p>{{ item.description }}</p>
       <p v-if="item.authorName" class="identity">内部作者：{{ item.authorName }}</p>
-      <div v-if="availableActions(item).length" class="decision-panel">
+      <button v-if="availableActions(item).length" type="button" class="panel-toggle" @click="togglePanel(item.requestId)">{{ openPanels[item.requestId] ? '收起处理面板' : '展开处理面板' }}</button>
+      <div v-if="availableActions(item).length" class="decision-panel" :class="{ collapsed: !openPanels[item.requestId] }">
         <strong class="panel-title">1. 选择处理动作</strong>
         <p class="panel-help">选择后不会立即生效；请继续填写所需信息并确认。</p>
         <div class="actions">
@@ -179,5 +183,14 @@ small { color: #be123c; font-size: 10px; }
 .actions button.selected { background: #6d28d9; color: #fff; box-shadow: 0 0 0 3px rgba(109,40,217,.14); }
 .confirm-action { justify-self: start; padding: 10px 14px; border: 0; border-radius: 8px; background: #6d28d9; color: #fff; font-weight: 900; cursor: pointer; }
 .actions button:disabled { opacity: .5; }
+.panel-toggle { display: none; }
 @media (max-width: 640px) { .summary { display: grid; } }
+@media (max-width: 767px) {
+  .admin-board { gap: 10px; }
+  header, .admin-card { padding: 12px; border-radius: 14px; }
+  .summary code { display: none; }
+  .panel-toggle { display: block; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid #ddd6fe; border-radius: 10px; background: #f5f3ff; color: #6d28d9; font-weight: 900; font-size: 12px; }
+  .decision-panel { padding: 10px; margin-top: 10px; }
+  .decision-panel.collapsed { display: none; }
+}
 </style>

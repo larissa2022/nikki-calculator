@@ -6,17 +6,22 @@ import {
   fetchPublicClothingContributors,
   getContributorPresentation
 } from '../api/contributorsService'
+import { createSwipePager, useMobileViewport } from '../composables/useMobileViewport'
 
 const props = defineProps({
   wardrobe: { type: Array, required: true }
 })
 
-const PAGE_SIZE = 12
+const { isMobile } = useMobileViewport()
+const pageSize = computed(() => (isMobile.value ? 6 : 12))
 const searchQuery = ref('')
 const contributorRows = ref([])
 const isLoading = ref(false)
 const loadError = ref(false)
 const currentPage = ref(1)
+const goPrevPage = () => { if (currentPage.value > 1) currentPage.value -= 1 }
+const goNextPage = () => { if (currentPage.value < totalPages.value) currentPage.value += 1 }
+const swipePager = createSwipePager({ onPrev: goPrevPage, onNext: goNextPage })
 
 const entries = computed(() => buildContributorEntries(contributorRows.value, props.wardrobe))
 const filteredEntries = computed(() => {
@@ -30,13 +35,13 @@ const filteredEntries = computed(() => {
     ...entry.contributors.map(contributor => contributor.displayName)
   ].some(value => String(value || '').toLocaleLowerCase('zh-CN').includes(keyword)))
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredEntries.value.length / PAGE_SIZE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredEntries.value.length / pageSize.value)))
 const visibleEntries = computed(() => {
-  const start = (currentPage.value - 1) * PAGE_SIZE
-  return filteredEntries.value.slice(start, start + PAGE_SIZE)
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredEntries.value.slice(start, start + pageSize.value)
 })
 
-watch(searchQuery, () => {
+watch([searchQuery, pageSize], () => {
   currentPage.value = 1
 })
 watch(totalPages, nextTotal => {
@@ -108,7 +113,17 @@ onMounted(loadContributors)
     </div>
 
     <template v-else>
-      <div class="entry-grid">
+      <nav v-if="totalPages > 1" class="pager pager--top" aria-label="贡献者名录顶部分页">
+        <button type="button" :disabled="currentPage === 1" @click="goPrevPage">上一页</button>
+        <span>第 {{ currentPage }} / {{ totalPages }} 页</span>
+        <button type="button" :disabled="currentPage === totalPages" @click="goNextPage">下一页</button>
+      </nav>
+
+      <div
+        class="entry-grid"
+        @touchstart.passive="swipePager.onTouchStart"
+        @touchend.passive="swipePager.onTouchEnd"
+      >
         <article v-for="entry in visibleEntries" :key="entry.clothesId" class="entry-card">
           <header class="entry-title">
             <div>
@@ -181,9 +196,23 @@ time { color: #94a3b8; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .state-card button, .pager button { border: 0; border-radius: 10px; background: #f472b6; color: white; padding: 8px 14px; font-size: 11px; font-weight: 900; cursor: pointer; }
 .state-card button { margin-top: 6px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; color: #64748b; font-size: 11px; font-weight: 800; }
+.pager--top { margin-top: 0; margin-bottom: 12px; }
 .pager button:disabled { cursor: not-allowed; opacity: 0.4; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .error-state { border-color: #fecdd3; }
+
+@media (max-width: 767px) {
+  .gallery-header > div:first-child { display: none; }
+  .gallery-header {
+    position: sticky; top: 0; z-index: 5; margin-bottom: 8px; padding: 4px 0 6px;
+    background: var(--nk-bg, #fff7fa);
+  }
+  .search-box input { min-height: 38px; font-size: 16px; }
+  .pager:not(.pager--top) { display: none; }
+  .pager--top { margin-bottom: 8px; }
+  .entry-card { padding: 12px; }
+  .entry-grid { gap: 8px; }
+}
 
 @media (max-width: 640px) {
   .gallery-header { align-items: stretch; flex-direction: column; }

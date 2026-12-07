@@ -1,4 +1,8 @@
 <script setup>
+import { useMobileViewport } from '../composables/useMobileViewport'
+
+// 移动端：所有明细 details 默认收起；PC 保持原有展开行为
+const { isMobile } = useMobileViewport()
 const props = defineProps({
   benefits: { type: Object, required: true }
 })
@@ -68,7 +72,7 @@ const formatMonth = value => String(value || '').slice(0, 7) || '未知月份'
       <article><small>月度管理员候选</small><strong>{{ benefits.adminCandidateEligible ? '具备等级资格' : 'Lv2 解锁' }}</strong></article>
     </div>
 
-    <details v-if="benefits.pointsEntries" open>
+    <details v-if="benefits.pointsEntries" :open="!isMobile">
       <summary>本人积分明细（最近 {{ benefits.pointsEntries.length }} 条）</summary>
       <p v-if="benefits.pointsEntries.length === 0" class="empty">暂无积分流水。</p>
       <ul v-else class="activity-list">
@@ -81,7 +85,7 @@ const formatMonth = value => String(value || '').slice(0, 7) || '未知月份'
     </details>
     <p v-else class="locked">Lv1 解锁本人积分流水。</p>
 
-    <details v-if="benefits.contributions" :open="benefits.level === 2">
+    <details v-if="benefits.contributions" :open="!isMobile && benefits.level === 2">
       <summary>本人贡献记录（最近 {{ benefits.contributions.length }} 条）</summary>
       <p v-if="benefits.contributions.length === 0" class="empty">暂无有效贡献记录。</p>
       <ul v-else class="activity-list">
@@ -157,4 +161,12 @@ summary { color: #334155; font-size: 11px; font-weight: 900; cursor: pointer; }
 .governance-summary strong { color: #4338ca; }
 @media (max-width: 760px) { .benefit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } header, .experience-banner { align-items: flex-start; flex-direction: column; } header > span, .experience-banner small { text-align: left; } }
 @media (max-width: 480px) { .activity-list li { grid-template-columns: minmax(0,1fr) auto; } .activity-list time { grid-column: 1 / -1; } }
+@media (max-width: 767px) {
+  .benefits-panel { margin-top: 12px; padding: 12px; border-radius: 14px; }
+  details { padding: 8px 10px; }
+  summary { min-height: 28px; font-size: 12px; }
+  .activity-list li, .stats-list li { font-size: 12px; padding: 6px 8px; }
+  .empty, .locked, .governance-summary { font-size: 12px; }
+  .benefit-grid small { font-size: 10px; }
+}
 </style>

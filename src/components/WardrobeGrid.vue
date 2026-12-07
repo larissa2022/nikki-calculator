@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { createSwipePager, useMobileViewport } from '../composables/useMobileViewport'
 
 const props = defineProps({
   wardrobe: { type: Array, required: true },
@@ -16,8 +17,18 @@ const selectedIds = ref([])
 const activeCategory = ref('全部')
 const categories = ['全部', '发型', '连衣裙', '外套', '上装', '下装', '袜子', '鞋子', '饰品', '妆容', '萤光之灵']
 
+const { isMobile } = useMobileViewport()
 const currentPage = ref(1)
-const pageSize = ref(40)
+// 手机端 3 列 × 6 行 = 18 件适屏展示，PC 端保持 40 件
+const pageSize = computed(() => (isMobile.value ? 18 : 40))
+
+const goPrevPage = () => {
+  if (currentPage.value > 1) currentPage.value -= 1
+}
+const goNextPage = () => {
+  if (currentPage.value < totalPages.value) currentPage.value += 1
+}
+const swipePager = createSwipePager({ onPrev: goPrevPage, onNext: goNextPage })
 
 // ====== 🌟 核心：收集进度计算 (用于顶部展示) ======
 // ====== 🌟 核心：收集进度计算 (用于顶部展示) ======
@@ -92,7 +103,7 @@ const toggleSelectAll = () => {
   }
 }
 
-watch([activeCategory, searchQuery], () => {
+watch([activeCategory, searchQuery, pageSize], () => {
   currentPage.value = 1
   selectedIds.value = []
 })
@@ -136,20 +147,22 @@ const batchDelete = () => {
       <div class="stat-card">
         <div class="stat-info">
           <span class="stat-label">{{ activeCategory === '全部' ? '总收集' : activeCategory }}</span>
-          <span class="stat-value">{{ collectionStats.owned }}/{{ collectionStats.total }}</span>
+          <span class="stat-value">
+            {{ collectionStats.owned }}/{{ collectionStats.total }}
+            <span class="percent-tag">{{ collectionStats.percent }}%</span>
+          </span>
         </div>
-        <div class="progress-container">
+        <div class="progress-container" role="progressbar" :aria-valuenow="collectionStats.percent" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-bar" :style="{ width: collectionStats.percent + '%' }"></div>
-          <span class="percent-tag">{{ collectionStats.percent }}%</span>
         </div>
       </div>
       
       <div class="header-tools">
         <div class="mini-search">
-          <input type="text" v-model="searchQuery" placeholder="搜索..." />
+          <input type="text" v-model="searchQuery" placeholder="搜索名称或编号" enterkeyhint="search" />
         </div>
         <button 
-          class="btn btn-sm rounded-full transition-all shadow-sm font-bold"
+          class="btn btn-sm rounded-full transition-all shadow-sm font-bold batch-toggle"
           :class="isSelectMode ? 'btn-primary' : 'btn-outline btn-secondary'"
           @click="isSelectMode = !isSelectMode"
         >
@@ -170,7 +183,21 @@ const batchDelete = () => {
       </button>
     </div>
     
-    <div class="grid-wrapper" v-if="paginatedClothes.length > 0">
+    <div class="top-pager-bar" v-if="totalPages > 1">
+      <span class="pager-hint">共 {{ filteredClothes.length }} 件 · 左右滑动切页</span>
+      <div class="inline-pager">
+        <button type="button" :disabled="currentPage === 1" @click="goPrevPage" aria-label="上一页">‹</button>
+        <span>{{ currentPage }} / {{ totalPages }}</span>
+        <button type="button" :disabled="currentPage === totalPages" @click="goNextPage" aria-label="下一页">›</button>
+      </div>
+    </div>
+
+    <div
+      class="grid-wrapper" :class="{ 'is-select-mode': isSelectMode }"
+      v-if="paginatedClothes.length > 0"
+      @touchstart.passive="swipePager.onTouchStart"
+      @touchend.passive="swipePager.onTouchEnd"
+    >
       <div 
         v-for="item in paginatedClothes" 
         :key="item.id" 
@@ -209,7 +236,7 @@ const batchDelete = () => {
       
     </div>
     <Teleport to="body">
-      <div v-if="isSelectMode" class="fixed bottom-0 left-0 right-0 z-[100] pb-6 pt-3 px-4 bg-base-100/90 backdrop-blur-lg border-t border-base-200 shadow-[0_-10px_30px_rgba(0,0,0,0.1)] animate-slide-up">
+      <div v-if="isSelectMode" class="batch-bar-overlay fixed bottom-0 left-0 right-0 z-[950] pt-3 px-4 bg-white/95 backdrop-blur-lg border-t border-pink-100 shadow-[0_-10px_30px_rgba(190,120,160,0.16)] animate-slide-up">
         
         <div class="max-w-lg mx-auto flex justify-between items-center">
           <label class="cursor-pointer label gap-3 justify-start p-0">
@@ -248,56 +275,91 @@ const batchDelete = () => {
    ========================================== */
 .wardrobe-gallery { animation: fadeIn 0.4s ease; }
 
-.collection-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
-.stat-card { background: white; border-radius: 12px; padding: 8px 15px; border: 1.5px solid #f3e8ff; flex-grow: 1; max-width: 200px; }
-.stat-info { display: flex; justify-content: space-between; margin-bottom: 4px; }
-.stat-label { font-size: 11px; color: #db2777; font-weight: 900; }
-.stat-value { font-size: 11px; color: #64748b; font-family: monospace; font-weight: bold; }
+.collection-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.stat-card { background: var(--nk-surface-solid, #fff); border-radius: var(--nk-radius-md, 14px); padding: 10px 14px; border: 1px solid var(--nk-line, #f3e6ee); box-shadow: var(--nk-shadow-soft, 0 4px 16px rgba(190, 120, 160, 0.08)); flex: 1 1 170px; max-width: 240px; }
+.stat-info { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.stat-label { font-size: 12px; color: var(--nk-primary, #db2777); font-weight: 900; }
+.stat-value { font-size: 12px; color: var(--nk-text-soft, #8a8091); font-family: monospace; font-weight: bold; }
 
-.progress-container { height: 12px; background: #fdf2f8; border-radius: 10px; position: relative; overflow: hidden; border: 1px solid #fbcfe8; }
-.progress-bar { height: 100%; background: linear-gradient(90deg, #fbcfe8 0%, #f472b6 100%); transition: width 0.5s ease; }
-.percent-tag { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 8px; color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.progress-container { height: 12px; background: var(--nk-pink-50, #fff7fa); border-radius: 999px; position: relative; overflow: hidden; border: 1px solid var(--nk-pink-200, #fbd5e5); }
+.progress-bar { height: 100%; background: var(--nk-gradient, linear-gradient(90deg, #f08ab4 0%, #db2777 100%)); transition: width 0.5s var(--nk-ease, ease); }
+.percent-tag { margin-left: 4px; font-size: 11px; color: var(--nk-primary, #db2777); font-weight: 900; font-family: inherit; }
 
 /* ==========================================
    🛠️ 2. 工具栏与纯净导航条
    ========================================== */
-.header-tools { display: flex; gap: 8px; align-items: center; margin-left: 15px;}
-.mini-search input { border: 1.5px solid #f1f5f9; border-radius: 10px; padding: 4px 10px; font-size: 10px; width: 60px; outline: none; transition: width 0.3s; }
-.mini-search input:focus { width: 100px; border-color: #f472b6; }
-.btn-manage-icon { background: white; border: 1.5px solid #e2e8f0; color: #94a3b8; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 14px; font-weight: bold;}
-.btn-manage-icon.active { color: #f472b6; border-color: #f472b6; background: #fff5f8; }
+.header-tools { display: flex; gap: 8px; align-items: center; flex: 1 1 auto; justify-content: flex-end; }
+.mini-search { flex: 1 1 110px; max-width: 190px; }
+.mini-search input { width: 100%; border: 1.5px solid var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-pill, 999px); padding: 8px 12px; font-size: 13px; color: var(--nk-text-strong, #3b3340); background: var(--nk-surface-solid, #fff); outline: none; transition: border-color 0.2s, box-shadow 0.2s; min-height: 38px; }
+.mini-search input:focus { border-color: var(--nk-pink-400, #f08ab4); box-shadow: var(--nk-glow, 0 0 0 4px rgba(240, 138, 180, 0.16)); }
+.btn-manage-icon { background: var(--nk-surface-solid, #fff); border: 1.5px solid var(--nk-line, #f3e6ee); color: var(--nk-text-soft, #8a8091); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 15px; font-weight: bold; flex-shrink: 0; display: grid; place-items: center; transition: all 0.2s; }
+.btn-manage-icon.active { color: var(--nk-primary, #db2777); border-color: var(--nk-pink-400, #f08ab4); background: var(--nk-pink-50, #fff7fa); }
 
-.category-strip { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; scrollbar-width: none; border-bottom: 1px solid rgba(244, 114, 182, 0.1); }
+.category-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 14px; scrollbar-width: none; border-bottom: 1px solid var(--nk-line, #f3e6ee); }
 .category-strip::-webkit-scrollbar { display: none; }
-.nav-pill { white-space: nowrap; background: rgba(255,255,255,0.7); border: 1px solid #f1f5f9; padding: 4px 12px; border-radius: 20px; font-size: 11px; color: #64748b; font-weight: bold; cursor: pointer; transition: all 0.2s; }
-.nav-pill.active { background: #f472b6; border-color: #f472b6; color: white; box-shadow: 0 3px 8px rgba(244, 114, 182, 0.2); }
+.nav-pill { white-space: nowrap; background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); padding: 7px 14px; border-radius: var(--nk-radius-pill, 999px); font-size: 12px; color: var(--nk-text-soft, #8a8091); font-weight: 800; cursor: pointer; transition: all 0.2s; min-height: 34px; }
+.nav-pill.active { background: var(--nk-gradient, #f472b6); border-color: transparent; color: white; box-shadow: 0 3px 10px rgba(219, 39, 119, 0.2); }
 
 /* ==========================================
    🎴 3. 紧凑型胶囊卡片网格
    ========================================== */
-.grid-wrapper { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+.grid-wrapper { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .cloth-capsule { cursor: pointer; transition: transform 0.2s; }
-.inner-box { background: rgba(255, 255, 255, 0.9); border: 1.5px solid #f3e8ff; border-radius: 16px; padding: 5px 8px; height: 58px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
-.is-selected .inner-box { border-color: #f472b6; background: #fff5f8; }
+.inner-box { background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-md, 14px); padding: 7px 9px; min-height: 64px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 8px rgba(190, 120, 160, 0.06); }
+.is-selected .inner-box { border-color: var(--nk-pink-400, #f08ab4); background: var(--nk-pink-50, #fff7fa); box-shadow: var(--nk-glow); }
 
 .box-top { display: flex; justify-content: space-between; align-items: center; }
-.game-id { font-size: 9px; color: #94a3b8; font-family: monospace; font-weight: bold; }
-.btn-close-x { background: none; border: none; color: #cbd5e1; font-size: 14px; padding: 0; cursor: pointer; line-height: 1;}
-.check-dot { width: 10px; height: 10px; border: 1px solid #cbd5e1; border-radius: 50%; }
-.check-dot.checked { background: #f472b6; border-color: #f472b6; }
+.game-id { font-size: 10px; color: var(--nk-text-soft, #8a8091); font-family: monospace; font-weight: bold; }
+.btn-close-x { background: none; border: none; color: #cbd5e1; font-size: 16px; padding: 2px 4px; cursor: pointer; line-height: 1; }
+.check-dot { width: 12px; height: 12px; border: 1.5px solid #cbd5e1; border-radius: 50%; }
+.check-dot.checked { background: var(--nk-primary, #db2777); border-color: var(--nk-primary, #db2777); }
 
-.box-center { flex-grow: 1; display: flex; align-items: center; justify-content: center; margin: 1px 0; }
-.name-text { font-size: 13px; font-weight: 800; color: #334155; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.box-center { flex-grow: 1; display: flex; align-items: center; justify-content: center; margin: 2px 0; }
+.name-text { font-size: 13px; font-weight: 800; color: var(--nk-text-strong, #3b3340); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 
 .box-bottom-deco { display: flex; align-items: center; justify-content: center; gap: 3px; }
-.line { height: 1px; background: #fdf2f8; flex: 1; }
-.heart { font-size: 7px; color: #f472b6; }
+.line { height: 1px; background: var(--nk-pink-100, #ffeaf2); flex: 1; }
+.heart { font-size: 7px; color: var(--nk-pink-400, #f08ab4); }
 
 /* ==========================================
-   📄 4. 极简翻页器
+   📄 4. 极简翻页器与安全区浮层
    ========================================== */
-.simple-pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 20px; }
-.simple-pager button { background: #fff; border: 1.5px solid #f1f5f9; width: 24px; height: 24px; border-radius: 50%; color: #64748b; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;}
-.simple-pager span { font-size: 11px; color: #94a3b8; font-weight: bold; }
-.btn-batch-del { border: none !important; width: auto !important; height: auto !important; border-radius: 6px !important; background: #f43f5e !important; color: white !important; padding: 4px 10px !important; font-size: 10px !important; font-weight: bold !important; margin-left: 10px; }
+.simple-pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 18px; }
+.simple-pager button { background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); width: 38px; height: 38px; border-radius: 50%; color: var(--nk-text-strong, #3b3340); cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: var(--nk-shadow-soft); }
+.simple-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.simple-pager span { font-size: 12px; color: var(--nk-text-soft, #8a8091); font-weight: 800; }
+.top-pager-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+.pager-hint { font-size: 11px; color: var(--nk-text-soft, #8a8091); font-weight: 700; }
+.inline-pager { display: flex; align-items: center; gap: 8px; }
+.inline-pager button { background: var(--nk-surface-solid, #fff); border: 1px solid var(--nk-line, #f3e6ee); width: 32px; height: 32px; border-radius: 50%; color: var(--nk-text-strong, #3b3340); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.inline-pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.inline-pager span { font-size: 12px; color: var(--nk-text-strong, #3b3340); font-weight: 800; min-width: 44px; text-align: center; }
+.btn-batch-del { border: none !important; width: auto !important; height: auto !important; border-radius: 8px !important; background: #f43f5e !important; color: white !important; padding: 6px 12px !important; font-size: 12px !important; font-weight: bold !important; margin-left: 8px; }
+.batch-bar-overlay { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 767px) {
+  /* 顶部控制区紧凑化：统计浓缩为一行薄状态条 + 一行搜索/批量 */
+  .collection-header { gap: 6px; margin-bottom: 8px; }
+  .stat-card { flex: 1 1 100%; max-width: none; padding: 0 2px; background: transparent; border: 0; box-shadow: none; border-radius: 0; display: flex; align-items: center; gap: 8px; }
+  .stat-info { margin-bottom: 0; gap: 6px; flex-shrink: 0; align-items: baseline; }
+  .stat-label, .stat-value { font-size: 12px; }
+  .progress-container { flex: 1; height: 6px; border: 0; background: var(--nk-pink-100, #ffeaf2); }
+  .header-tools { width: 100%; gap: 6px; }
+  .mini-search { max-width: none; }
+  .mini-search input { font-size: 16px; min-height: 36px; padding: 6px 12px; }
+  .batch-toggle { min-height: 36px; height: 36px; padding: 0 12px; flex-shrink: 0; }
+  .wardrobe-gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .collection-header, .category-strip, .top-pager-bar { flex-shrink: 0; }
+  .category-strip { gap: 5px; padding: 0 0 6px; margin: 0 0 8px; max-width: 100%; }
+  .nav-pill { padding: 5px 12px; min-height: 30px; }
+  .top-pager-bar { margin-bottom: 6px; }
+  .inline-pager button { width: 34px; height: 34px; }
+  .grid-wrapper { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; align-content: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; touch-action: pan-y; padding-bottom: 6px; }
+  .grid-wrapper.is-select-mode { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .inner-box { min-height: 58px; padding: 6px 8px; }
+  .name-text { font-size: 12.5px; }
+  .btn-close-x { padding: 4px 6px; margin: -4px -6px -4px 0; }
+  .simple-pager { display: none; }
+  .empty-holder { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 0; text-align: center; color: var(--nk-text-soft, #8a8091); font-size: 13px; }
+}
 </style>

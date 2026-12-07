@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useMobileViewport } from '../composables/useMobileViewport'
 import {
   FEATURE_REQUEST_FILTER,
   fetchFeatureRequests,
@@ -19,6 +20,23 @@ const actionId = ref('')
 const errorMessage = ref('')
 const notice = ref('')
 const form = reactive({ title: '', description: '' })
+
+// 移动端专属：提交面板折叠、公开/我的切换、公开列表分页（PC 端不受影响）
+const { isMobile } = useMobileViewport()
+const MOBILE_PAGE_SIZE = 8
+const showSubmitPanel = ref(false)
+const mobileTab = ref('public')
+const mobilePage = ref(1)
+const mobileTotalPages = computed(() => Math.max(1, Math.ceil(rows.value.length / MOBILE_PAGE_SIZE)))
+const visibleRows = computed(() => {
+  if (!isMobile.value) return rows.value
+  const start = (mobilePage.value - 1) * MOBILE_PAGE_SIZE
+  return rows.value.slice(start, start + MOBILE_PAGE_SIZE)
+})
+watch([activeFilter, () => rows.value.length], () => {
+  if (mobilePage.value > mobileTotalPages.value) mobilePage.value = mobileTotalPages.value
+})
+watch(activeFilter, () => { mobilePage.value = 1 })
 
 const filters = [
   { value: FEATURE_REQUEST_FILTER.PENDING, label: '待评估' },
@@ -83,6 +101,7 @@ const submit = async () => {
       : '优化建议已提交，等待开发者评估。'
     form.title = ''
     form.description = ''
+    showSubmitPanel.value = false
     activeFilter.value = FEATURE_REQUEST_FILTER.PENDING
     await load({ background: true })
   } catch (error) {
@@ -130,14 +149,22 @@ onMounted(() => { void load() })
 </script>
 
 <template>
-  <section class="feature-board" aria-labelledby="feature-board-title">
+  <section class="feature-board" :class="{ 'tab-mine': mobileTab === 'mine' && isLoggedIn }" aria-labelledby="feature-board-title">
     <header class="feature-hero">
       <p class="eyebrow">产品共建</p>
       <h2 id="feature-board-title">优化建议</h2>
       <p>公开查看社区建议；登录后可提交和点赞。点赞只用于产品排序参考，不代表开发承诺，也不影响积分或陪审票。</p>
     </header>
 
-    <form v-if="isLoggedIn" class="submit-card" @submit.prevent="submit">
+    <div class="mobile-toolbar">
+      <div class="mobile-seg" role="tablist" aria-label="建议视图切换">
+        <button type="button" role="tab" :aria-selected="mobileTab === 'public'" :class="{ active: mobileTab === 'public' }" @click="mobileTab = 'public'">公开建议</button>
+        <button v-if="isLoggedIn" type="button" role="tab" :aria-selected="mobileTab === 'mine'" :class="{ active: mobileTab === 'mine' }" @click="mobileTab = 'mine'">我的建议</button>
+      </div>
+      <button v-if="isLoggedIn" type="button" class="mobile-add-btn" :aria-expanded="showSubmitPanel" @click="showSubmitPanel = !showSubmitPanel">{{ showSubmitPanel ? '收起' : '＋ 提建议' }}</button>
+    </div>
+
+    <form v-if="isLoggedIn" class="submit-card" :class="{ 'mobile-open': showSubmitPanel }" @submit.prevent="submit">
       <h3>提交新建议</h3>
       <label>
         <span>标题</span>
@@ -158,7 +185,7 @@ onMounted(() => { void load() })
 
     <div v-if="notice" class="notice" role="status">{{ notice }}</div>
 
-    <nav class="filter-tabs" aria-label="建议状态筛选">
+    <nav class="filter-tabs public-part" aria-label="建议状态筛选">
       <button
         v-for="filter in filters"
         :key="filter.value"
@@ -168,14 +195,14 @@ onMounted(() => { void load() })
       >{{ filter.label }}</button>
     </nav>
 
-    <div v-if="isLoading" class="state-card">正在读取优化建议…</div>
-    <div v-else-if="errorMessage" class="state-card error-state">
+    <div v-if="isLoading" class="state-card public-part">正在读取优化建议…</div>
+    <div v-else-if="errorMessage" class="state-card error-state public-part">
       <span>{{ errorMessage }}</span>
       <button type="button" @click="load()">重新读取</button>
     </div>
-    <div v-else-if="rows.length === 0" class="state-card">当前状态还没有公开建议。</div>
-    <div v-else class="request-list">
-      <article v-for="item in rows" :key="item.requestId" class="request-card">
+    <div v-else-if="rows.length === 0" class="state-card public-part">当前状态还没有公开建议。</div>
+    <div v-else class="request-list public-part">
+      <article v-for="item in visibleRows" :key="item.requestId" class="request-card">
         <div class="request-main">
           <div class="request-heading">
             <h3>{{ item.title }}</h3>
@@ -199,6 +226,12 @@ onMounted(() => { void load() })
         </button>
       </article>
     </div>
+
+    <nav v-if="!isLoading && !errorMessage && mobileTotalPages > 1" class="mobile-pager public-part" aria-label="公开建议分页">
+      <button type="button" :disabled="mobilePage === 1" @click="mobilePage--">上一页</button>
+      <span>第 {{ mobilePage }} / {{ mobileTotalPages }} 页</span>
+      <button type="button" :disabled="mobilePage === mobileTotalPages" @click="mobilePage++">下一页</button>
+    </nav>
 
     <section v-if="isLoggedIn" class="my-section" aria-labelledby="my-feature-requests">
       <h3 id="my-feature-requests">我的建议</h3>
@@ -260,5 +293,23 @@ time { color: #94a3b8; font-size: 10px; font-weight: 700; }
 .my-card span { color: #64748b; font-size: 10px; font-weight: 750; }
 .my-card button { padding: 7px 10px; border: 0; border-radius: 8px; background: #ffe4e6; color: #be123c; font-weight: 900; cursor: pointer; }
 .empty-inline { margin: 0; color: #94a3b8; font-size: 12px; }
+.mobile-toolbar, .mobile-pager { display: none; }
 @media (max-width: 560px) { .request-card { grid-template-columns: 1fr; } .like-btn { grid-template-columns: auto auto auto; gap: 6px; } .request-heading { display: grid; } }
+@media (max-width: 767px) {
+  .feature-board { gap: 10px; }
+  .feature-hero { display: none; }
+  .submit-card, .request-card, .my-section { padding: 12px; border-radius: 14px; }
+  .submit-card:not(.mobile-open) { display: none; }
+  .request-list { gap: 8px; }
+  .request-heading h3 { font-size: 15px; margin-bottom: 6px; }
+  .mobile-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mobile-seg { display: flex; flex: 1; gap: 4px; padding: 3px; border-radius: 999px; background: var(--nk-pink-50, #fff7fa); border: 1px solid var(--nk-line, #f3e6ee); }
+  .mobile-seg button { flex: 1; min-height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--nk-text-soft, #8a8091); font-size: 13px; font-weight: 800; cursor: pointer; }
+  .mobile-seg button.active { background: #fff; color: var(--nk-primary, #db2777); box-shadow: 0 3px 10px rgba(190, 120, 160, 0.12); }
+  .mobile-add-btn { flex: 0 0 auto; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: linear-gradient(135deg,#f472b6,#d946ef); color: #fff; font-size: 13px; font-weight: 900; cursor: pointer; }
+  .feature-board.tab-mine .public-part { display: none; }
+  .feature-board:not(.tab-mine) .my-section { display: none; }
+  .mobile-pager { display: flex; align-items: center; justify-content: center; gap: 12px; color: #64748b; font-size: 11px; font-weight: 800; }
+  .mobile-pager button { border: 0; border-radius: 10px; background: #f472b6; color: #fff; padding: 8px 14px; font-size: 12px; font-weight: 900; cursor: pointer; }
+}
 </style>

@@ -142,7 +142,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
+  <section class="gov-root rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-xl font-black text-slate-800">🛡️ {{ allowTermManagement ? '任期与候选管理' : '候选管理' }}</h3>
@@ -151,7 +151,7 @@ onMounted(load)
       <button class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-600" @click="load">刷新</button>
     </div>
 
-    <div class="mb-5 flex flex-wrap gap-2">
+    <div class="gov-tabs mb-5 flex flex-wrap gap-2">
       <button v-for="item in visibleSections" :key="item.key" class="rounded-full px-4 py-2 text-xs font-black" :class="activeSection === item.key ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-600'" @click="activeSection = item.key">{{ item.label }}</button>
     </div>
 
@@ -161,7 +161,7 @@ onMounted(load)
     <p v-else-if="errorMessage" class="rounded-xl bg-rose-50 p-4 font-bold text-rose-700">{{ errorMessage }}</p>
 
     <template v-else-if="activeSection === 'terms'">
-      <form class="mb-5 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2" @submit.prevent="submitManual">
+      <form class="gov-form mb-5 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2" @submit.prevent="submitManual">
         <select v-model="manualForm.userId" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
           <option value="">选择用户</option>
           <option v-for="user in availableUsers" :key="user.id" :value="user.id">{{ user.display_name }}</option>
@@ -171,7 +171,7 @@ onMounted(load)
         <button class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-black text-white md:col-span-2">创建手动任期</button>
       </form>
       <div class="space-y-3">
-        <article v-for="term in activeTerms" :key="term.id" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 md:flex-row md:items-center">
+        <article v-for="term in activeTerms" :key="term.id" class="gov-card flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 md:flex-row md:items-center">
           <div><div class="font-black text-slate-800">{{ term.display_name }} · {{ sourceLabel(term.source) }}</div><div class="mt-1 text-xs font-bold text-slate-500">至 {{ formatTime(term.scheduled_end_at) }}<span v-if="term.reason"> · {{ term.reason }}</span></div></div>
           <button class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-black text-rose-600" @click="stopTerm(term)">提前结束</button>
         </article>
@@ -180,7 +180,7 @@ onMounted(load)
     </template>
 
     <template v-else-if="activeSection === 'exclusions'">
-      <form class="mb-5 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2" @submit.prevent="submitExclusion">
+      <form class="gov-form mb-5 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2" @submit.prevent="submitExclusion">
         <select v-model="exclusionForm.userId" class="rounded-lg border border-slate-200 px-3 py-2 text-sm md:col-span-2">
           <option value="">选择用户</option>
           <option v-for="user in availableUsers" :key="user.id" :value="user.id">{{ user.display_name }}</option>
@@ -193,7 +193,7 @@ onMounted(load)
       <div class="mb-6">
         <h4 class="mb-3 text-sm font-black text-slate-700">当前及待生效限制（{{ currentExclusions.length }}）</h4>
         <div class="space-y-3">
-          <article v-for="item in currentExclusions" :key="item.id" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 md:flex-row md:items-center">
+          <article v-for="item in currentExclusions" :key="item.id" class="gov-card flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 md:flex-row md:items-center">
             <div>
               <div class="flex flex-wrap items-center gap-2"><span class="font-black text-slate-800">{{ item.display_name }}</span><span class="rounded-full px-2 py-1 text-[11px] font-black" :class="exclusionStatusClass(item.view_status)">{{ exclusionStatusLabel(item.view_status) }}</span></div>
               <div class="mt-1 text-xs font-bold text-slate-500">{{ item.reason }} · {{ formatTime(item.starts_at) }} 至 {{ formatTime(item.ends_at) }}</div>
@@ -217,7 +217,7 @@ onMounted(load)
     </template>
 
     <div v-else-if="activeSection === 'candidates'" class="overflow-x-auto">
-      <table class="w-full text-left text-xs"><thead><tr class="border-b text-slate-400"><th class="p-2">服务月/顺序</th><th class="p-2">用户</th><th class="p-2">等级/积分/行为</th><th class="p-2">结果</th></tr></thead><tbody><tr v-for="item in data.candidates" :key="`${item.service_month}-${item.candidate_order}`" class="border-b border-slate-50"><td class="p-2 font-bold">{{ item.service_month }} · #{{ item.candidate_order }}</td><td class="p-2">{{ item.display_name }}</td><td class="p-2">Lv{{ item.level_at_snapshot ?? '-' }} · {{ item.frozen_points }} / {{ item.qualifying_action_count }}</td><td class="p-2">{{ item.skip_reason || '符合条件' }}</td></tr></tbody></table>
+      <table class="gov-cand-table w-full text-left text-xs"><thead><tr class="border-b text-slate-400"><th class="p-2">服务月/顺序</th><th class="p-2">用户</th><th class="p-2">等级/积分/行为</th><th class="p-2">结果</th></tr></thead><tbody><tr v-for="item in data.candidates" :key="`${item.service_month}-${item.candidate_order}`" class="border-b border-slate-50"><td class="p-2 font-bold">{{ item.service_month }} · #{{ item.candidate_order }}</td><td class="p-2">{{ item.display_name }}</td><td class="p-2">Lv{{ item.level_at_snapshot ?? '-' }} · {{ item.frozen_points }} / {{ item.qualifying_action_count }}</td><td class="p-2">{{ item.skip_reason || '符合条件' }}</td></tr></tbody></table>
     </div>
 
     <div v-else-if="activeSection === 'decisions'" class="space-y-3">
@@ -237,3 +237,16 @@ onMounted(load)
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .gov-root { padding: 12px; border-radius: 14px; box-shadow: none; }
+  .gov-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-bottom: 12px; }
+  .gov-tabs::-webkit-scrollbar { display: none; }
+  .gov-tabs button { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
+  .gov-form { padding: 10px; margin-bottom: 12px; }
+  .gov-card { padding: 10px; }
+  .gov-cand-table { min-width: 520px; }
+  .gov-cand-table th, .gov-cand-table td { white-space: nowrap; }
+}
+</style>

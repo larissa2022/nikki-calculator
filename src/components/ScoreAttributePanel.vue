@@ -7,8 +7,8 @@ defineProps({
 </script>
 
 <template>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 md:gap-3">
-    <div v-for="i in 5" :key="i" class="flex items-center bg-white rounded-xl border-2 border-pink-100 overflow-hidden shadow-sm h-11">
+  <div class="score-panel grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 md:gap-3">
+    <div v-for="i in 5" :key="i" class="flex items-center bg-white rounded-xl border-2 border-pink-100 overflow-hidden shadow-sm h-11 score-row">
       
       <select v-model="form['pair'+i]" class="w-1/2 bg-transparent text-center text-sm font-black text-purple-600 focus:outline-none cursor-pointer py-2">
         <option v-if="i==1" value="simple">简约</option><option v-if="i==1" value="gorgeous">华丽</option>
@@ -27,3 +27,11 @@ defineProps({
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .score-panel { gap: 6px; }
+  .score-row { height: 38px; border-width: 1.5px; }
+  .score-row select { padding-top: 0; padding-bottom: 0; font-size: 16px; }
+}
+</style>

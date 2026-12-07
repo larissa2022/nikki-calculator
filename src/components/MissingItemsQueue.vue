@@ -337,7 +337,7 @@ const submitContribution = async (name) => {
       <h4 class="font-black text-sm text-slate-700 m-0">图鉴缺失项 (建议补录)</h4>
     </div>
 
-    <div class="space-y-3 pr-2">
+    <div class="space-y-3">
       <div v-for="name in displayNotFoundNames" :key="name" class="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-sm">
         <div class="flex justify-between items-center gap-3">
           <span class="font-black text-slate-700 truncate">{{ name }}</span>
@@ -433,10 +433,6 @@ const submitContribution = async (name) => {
 .form-row {
   display: grid;
   gap: 12px;
-}
-
-.form-row.three-cols {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .form-group {
@@ -591,13 +587,4 @@ const submitContribution = async (name) => {
   line-height: 1.5;
 }
 
-/* =========================================
-   3. 移动端响应式修正
-   ========================================= */
-@media (max-width: 768px) {
-  .form-row.three-cols {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-}
 </style>

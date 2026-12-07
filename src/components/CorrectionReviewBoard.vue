@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { supabase } from '../api/supabase'
 import {
   createCorrectionRequestGate,
@@ -32,6 +32,19 @@ const activeRequestId = ref('')
 const formErrors = ref({})
 const evidenceUrls = ref({})
 const evidenceFailures = ref({})
+// 移动端单卡分页（仅 <768px 生效，PC 仍展示全部）
+const isMobile = ref(false)
+const mobileIndex = ref(0)
+let mobileQuery = null
+const syncMobile = () => { isMobile.value = Boolean(mobileQuery?.matches) }
+const visibleItems = computed(() => {
+  if (!isMobile.value) return items.value
+  const item = items.value[Math.min(mobileIndex.value, Math.max(items.value.length - 1, 0))]
+  return item ? [item] : []
+})
+watch(() => items.value.length, length => {
+  if (mobileIndex.value > length - 1) mobileIndex.value = Math.max(length - 1, 0)
+})
 const requestGate = createCorrectionRequestGate()
 let loadController
 const actionControllers = new Set()
@@ -214,9 +227,17 @@ const confirmPendingAction = () => {
   void action?.()
 }
 
-onMounted(() => loadQueue())
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    mobileQuery = window.matchMedia('(max-width: 767px)')
+    syncMobile()
+    mobileQuery.addEventListener?.('change', syncMobile)
+  }
+  loadQueue()
+})
 
 onBeforeUnmount(() => {
+  mobileQuery?.removeEventListener?.('change', syncMobile)
   requestGate.invalidate()
   loadController?.abort()
   actionControllers.forEach(controller => controller.abort())
@@ -225,8 +246,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <section class="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm">
+  <div class="correction-review space-y-5">
+    <section class="cr-head rounded-2xl border border-orange-100 bg-white p-5 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-xl font-black text-slate-800">📝 图鉴报错处理</h2>
@@ -266,7 +287,13 @@ onBeforeUnmount(() => {
       当前没有待处理的图鉴报错。
     </section>
 
-    <article v-for="item in items" :key="item.requestId" class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+    <div v-if="isMobile && items.length > 1" class="cr-pager">
+      <button type="button" :disabled="mobileIndex <= 0" @click="mobileIndex--">上一条</button>
+      <span>{{ Math.min(mobileIndex, items.length - 1) + 1 }} / {{ items.length }}</span>
+      <button type="button" :disabled="mobileIndex >= items.length - 1" @click="mobileIndex++">下一条</button>
+    </div>
+
+    <article v-for="item in visibleItems" :key="item.requestId" class="cr-card rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -313,7 +340,7 @@ onBeforeUnmount(() => {
           v-if="evidenceUrls[item.evidenceImagePath]"
           :src="evidenceUrls[item.evidenceImagePath]"
           alt="图鉴报错证据图片"
-          class="max-h-72 w-full rounded-lg border border-slate-200 bg-white object-contain"
+          class="cr-evidence max-h-72 w-full rounded-lg border border-slate-200 bg-white object-contain"
         />
         <div v-else-if="evidenceFailures[item.evidenceImagePath]" class="text-xs font-bold text-rose-600">
           证据图片加载失败
@@ -322,7 +349,7 @@ onBeforeUnmount(() => {
         <div v-else class="text-xs font-bold text-slate-400">正在加载证据图片…</div>
       </div>
 
-      <div v-if="item.canReview && item.fieldKey !== 'other'" class="mt-4 rounded-xl border border-purple-100 bg-purple-50/40 p-4">
+      <div v-if="item.canReview && item.fieldKey !== 'other'" class="cr-review-box mt-4 rounded-xl border border-purple-100 bg-purple-50/40 p-4">
         <div class="mb-3 text-xs font-black text-purple-600">管理员核对结果</div>
         <input
           v-if="['name', 'game_id', 'tags'].includes(item.fieldKey)"
@@ -380,7 +407,7 @@ onBeforeUnmount(() => {
         {{ formErrors[item.requestId] }}
       </p>
 
-      <div v-if="item.canReview" class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+      <div v-if="item.canReview" class="cr-actions mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
         <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-black text-slate-500 disabled:opacity-50" :disabled="Boolean(activeRequestId)" @click="askReviewConfirmation(item, 'reject')">
           不采纳
         </button>
@@ -409,3 +436,19 @@ onBeforeUnmount(() => {
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .correction-review { --cr-gap: 10px; }
+  .correction-review > * + * { margin-top: var(--cr-gap); }
+  .cr-head { padding: 12px; box-shadow: none; }
+  .cr-card { padding: 12px; box-shadow: none; }
+  .cr-review-box { padding: 10px; margin-top: 10px; }
+  .cr-evidence { max-height: 180px; }
+  .cr-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .cr-actions > :first-child:nth-last-child(1) { grid-column: 1 / -1; }
+  .cr-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 900; color: #64748b; }
+  .cr-pager button { min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid #fed7aa; background: white; color: #ea580c; font-weight: 900; }
+  .cr-pager button:disabled { opacity: 0.4; }
+}
+</style>
