@@ -26,6 +26,7 @@ export type Database = {
           starts_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -50,12 +51,59 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_removal_votes: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string
+          target_user_id: string
+          term_id: string
+          voter_term_id: string | null
+          voter_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reason: string
+          target_user_id: string
+          term_id: string
+          voter_term_id?: string | null
+          voter_user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string
+          target_user_id?: string
+          term_id?: string
+          voter_term_id?: string | null
+          voter_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_removal_votes_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "admin_terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_removal_votes_voter_term_id_fkey"
+            columns: ["voter_term_id"]
+            isOneToOne: false
+            referencedRelation: "admin_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_review_decision_sources: {
         Row: {
           decision_id: string
           is_adopted: boolean
           pending_id: number
         }
+        ComputedFields: never
         Insert: {
           decision_id: string
           is_adopted: boolean
@@ -87,7 +135,7 @@ export type Database = {
         Row: {
           action: string
           admin_term_id: string | null
-          adopted_payload: Json
+          adopted_payload: NonNullable<Json>
           adopted_pending_ids: number[]
           all_source_pending_ids: number[]
           candidate_key: string
@@ -96,10 +144,11 @@ export type Database = {
           reason: string | null
           reviewer_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_term_id?: string | null
-          adopted_payload: Json
+          adopted_payload: NonNullable<Json>
           adopted_pending_ids: number[]
           all_source_pending_ids: number[]
           candidate_key: string
@@ -111,7 +160,7 @@ export type Database = {
         Update: {
           action?: string
           admin_term_id?: string | null
-          adopted_payload?: Json
+          adopted_payload?: NonNullable<Json>
           adopted_pending_ids?: number[]
           all_source_pending_ids?: number[]
           candidate_key?: string
@@ -150,6 +199,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           candidate_order?: number | null
           created_at?: string
@@ -200,6 +250,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_name?: string | null
           created_at?: string
@@ -227,18 +278,21 @@ export type Database = {
           game_id: string | null
           id: string
           name: string | null
+          reverted_at: string | null
           scores: Json | null
           stars: string | null
           suit_id: string | null
           tags: string | null
           temp_suit_name: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
           game_id?: string | null
           id: string
           name?: string | null
+          reverted_at?: string | null
           scores?: Json | null
           stars?: string | null
           suit_id?: string | null
@@ -251,6 +305,7 @@ export type Database = {
           game_id?: string | null
           id?: string
           name?: string | null
+          reverted_at?: string | null
           scores?: Json | null
           stars?: string | null
           suit_id?: string | null
@@ -279,6 +334,7 @@ export type Database = {
           source_pending_id: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           clothes_id: string
           contribution_rank: number
@@ -326,6 +382,7 @@ export type Database = {
           signed_at: string
           signer_user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_id: string
           admin_term_id?: string | null
@@ -366,7 +423,7 @@ export type Database = {
           executed_by: string | null
           expires_at: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           proposal_key: string
           proposed_by: string | null
           reason: string
@@ -377,6 +434,7 @@ export type Database = {
           target_record_id: string | null
           target_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           corrects_action_id?: string | null
@@ -385,7 +443,7 @@ export type Database = {
           executed_by?: string | null
           expires_at?: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           proposal_key: string
           proposed_by?: string | null
           reason: string
@@ -404,7 +462,7 @@ export type Database = {
           executed_by?: string | null
           expires_at?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           proposal_key?: string
           proposed_by?: string | null
           reason?: string
@@ -429,12 +487,12 @@ export type Database = {
         Row: {
           accepted_patch: Json | null
           clothes_id: string
-          clothes_snapshot: Json
+          clothes_snapshot: NonNullable<Json>
           created_at: string
           evidence_image_path: string | null
           field_key: string
           id: string
-          proposed_patch: Json
+          proposed_patch: NonNullable<Json>
           re_review_item_id: string | null
           reason: string
           reported_by: string | null
@@ -445,15 +503,16 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_patch?: Json | null
           clothes_id: string
-          clothes_snapshot: Json
+          clothes_snapshot: NonNullable<Json>
           created_at?: string
           evidence_image_path?: string | null
           field_key: string
           id?: string
-          proposed_patch: Json
+          proposed_patch: NonNullable<Json>
           re_review_item_id?: string | null
           reason: string
           reported_by?: string | null
@@ -467,12 +526,12 @@ export type Database = {
         Update: {
           accepted_patch?: Json | null
           clothes_id?: string
-          clothes_snapshot?: Json
+          clothes_snapshot?: NonNullable<Json>
           created_at?: string
           evidence_image_path?: string | null
           field_key?: string
           id?: string
-          proposed_patch?: Json
+          proposed_patch?: NonNullable<Json>
           re_review_item_id?: string | null
           reason?: string
           reported_by?: string | null
@@ -522,6 +581,7 @@ export type Database = {
           to_status: string | null
           to_visibility: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           created_at?: string
@@ -577,6 +637,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cancelled_at?: string | null
           created_at?: string
@@ -621,6 +682,7 @@ export type Database = {
           updated_at: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           content_fingerprint: string
           created_at?: string
@@ -672,6 +734,7 @@ export type Database = {
           re_review_item_id: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           admin_user_id?: string | null
           candidate_id: string
@@ -727,6 +790,7 @@ export type Database = {
           vote_weight: number
           voter_level: number
         }
+        ComputedFields: never
         Insert: {
           candidate_id: string
           created_at?: string
@@ -774,6 +838,7 @@ export type Database = {
           tags: string | null
           temp_suit_name: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -824,6 +889,7 @@ export type Database = {
           status: string | null
           submitted_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -850,14 +916,18 @@ export type Database = {
           jury_vote_id: string | null
           level_snapshot: number | null
           occurred_at: string
+          pending_suit_id: string | null
           re_review_candidate_id: string | null
           reversal_correction_request_id: string | null
           reversal_of: string | null
+          review_action_id: string | null
+          review_check_id: string | null
           source_id: string | null
           source_type: string
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bonus_of?: string | null
           correction_request_id?: string | null
@@ -867,9 +937,12 @@ export type Database = {
           jury_vote_id?: string | null
           level_snapshot?: number | null
           occurred_at?: string
+          pending_suit_id?: string | null
           re_review_candidate_id?: string | null
           reversal_correction_request_id?: string | null
           reversal_of?: string | null
+          review_action_id?: string | null
+          review_check_id?: string | null
           source_id?: string | null
           source_type: string
           status?: string
@@ -884,9 +957,12 @@ export type Database = {
           jury_vote_id?: string | null
           level_snapshot?: number | null
           occurred_at?: string
+          pending_suit_id?: string | null
           re_review_candidate_id?: string | null
           reversal_correction_request_id?: string | null
           reversal_of?: string | null
+          review_action_id?: string | null
+          review_check_id?: string | null
           source_id?: string | null
           source_type?: string
           status?: string
@@ -915,6 +991,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "points_ledger_pending_suit_id_fkey"
+            columns: ["pending_suit_id"]
+            isOneToOne: false
+            referencedRelation: "pending_suits"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "points_ledger_re_review_candidate_id_fkey"
             columns: ["re_review_candidate_id"]
             isOneToOne: false
@@ -933,6 +1016,20 @@ export type Database = {
             columns: ["reversal_of"]
             isOneToOne: false
             referencedRelation: "points_ledger"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "points_ledger_review_action_id_fkey"
+            columns: ["review_action_id"]
+            isOneToOne: false
+            referencedRelation: "unified_review_actions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "points_ledger_review_check_id_fkey"
+            columns: ["review_check_id"]
+            isOneToOne: false
+            referencedRelation: "unified_review_checks"
             referencedColumns: ["id"]
           },
           {
@@ -959,6 +1056,7 @@ export type Database = {
           updated_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           current_month_points?: number | null
@@ -993,16 +1091,17 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           re_review_item_id: string
           resolved_at: string | null
           status: string
           submitted_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           re_review_item_id: string
           resolved_at?: string | null
           status?: string
@@ -1011,7 +1110,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           re_review_item_id?: string
           resolved_at?: string | null
           status?: string
@@ -1034,6 +1133,7 @@ export type Database = {
           source_pending_id: number
           source_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           re_review_item_id: string
@@ -1069,7 +1169,7 @@ export type Database = {
           created_at: string
           id: string
           identity_key: string | null
-          payload: Json
+          payload: NonNullable<Json>
           reason: string
           resolved_at: string | null
           resolved_by: string | null
@@ -1078,12 +1178,13 @@ export type Database = {
           submitted_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           clothes_id?: string | null
           created_at?: string
           id?: string
           identity_key?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           reason: string
           resolved_at?: string | null
           resolved_by?: string | null
@@ -1097,7 +1198,7 @@ export type Database = {
           created_at?: string
           id?: string
           identity_key?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           reason?: string
           resolved_at?: string | null
           resolved_by?: string | null
@@ -1130,6 +1231,7 @@ export type Database = {
           name: string | null
           weights: Json | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
@@ -1150,13 +1252,16 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          reverted_at: string | null
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
           id?: string
           name: string
+          reverted_at?: string | null
           source?: string | null
         }
         Update: {
@@ -1164,7 +1269,193 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          reverted_at?: string | null
           source?: string | null
+        }
+        Relationships: []
+      }
+      unified_permanent_block_signatures: {
+        Row: {
+          admin_term_id: string | null
+          block_id: string
+          signature_source: string
+          signed_at: string
+          signer_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_term_id?: string | null
+          block_id: string
+          signature_source: string
+          signed_at?: string
+          signer_user_id: string
+        }
+        Update: {
+          admin_term_id?: string | null
+          block_id?: string
+          signature_source?: string
+          signed_at?: string
+          signer_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unified_permanent_block_signatures_admin_term_id_fkey"
+            columns: ["admin_term_id"]
+            isOneToOne: false
+            referencedRelation: "admin_terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unified_permanent_block_signatures_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: false
+            referencedRelation: "unified_permanent_blocks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unified_permanent_blocks: {
+        Row: {
+          created_at: string
+          executed_at: string | null
+          executed_by: string | null
+          id: string
+          proposed_by: string | null
+          reason: string
+          status: string
+          target_key: string
+          target_title: string
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          proposed_by?: string | null
+          reason: string
+          status?: string
+          target_key: string
+          target_title: string
+          target_type: string
+        }
+        Update: {
+          created_at?: string
+          executed_at?: string | null
+          executed_by?: string | null
+          id?: string
+          proposed_by?: string | null
+          reason?: string
+          status?: string
+          target_key?: string
+          target_title?: string
+          target_type?: string
+        }
+        Relationships: []
+      }
+      unified_review_actions: {
+        Row: {
+          action: string
+          actor_role: string
+          actor_user_id: string | null
+          admin_term_id: string | null
+          after_snapshot: NonNullable<Json>
+          before_snapshot: NonNullable<Json>
+          created_at: string
+          id: string
+          reason: string | null
+          reverted_by_action_id: string | null
+          reverts_action_id: string | null
+          target_key: string
+          target_title: string
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_role: string
+          actor_user_id?: string | null
+          admin_term_id?: string | null
+          after_snapshot?: NonNullable<Json>
+          before_snapshot?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reverted_by_action_id?: string | null
+          reverts_action_id?: string | null
+          target_key: string
+          target_title: string
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_role?: string
+          actor_user_id?: string | null
+          admin_term_id?: string | null
+          after_snapshot?: NonNullable<Json>
+          before_snapshot?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reverted_by_action_id?: string | null
+          reverts_action_id?: string | null
+          target_key?: string
+          target_title?: string
+          target_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unified_review_actions_admin_term_id_fkey"
+            columns: ["admin_term_id"]
+            isOneToOne: false
+            referencedRelation: "admin_terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unified_review_actions_reverted_by_action_id_fkey"
+            columns: ["reverted_by_action_id"]
+            isOneToOne: false
+            referencedRelation: "unified_review_actions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "unified_review_actions_reverts_action_id_fkey"
+            columns: ["reverts_action_id"]
+            isOneToOne: false
+            referencedRelation: "unified_review_actions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unified_review_checks: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string | null
+          target_key: string
+          target_type: string
+          user_id: string
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          target_key: string
+          target_type: string
+          user_id: string
+          verdict: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          target_key?: string
+          target_type?: string
+          user_id?: string
+          verdict?: string
         }
         Relationships: []
       }
@@ -1173,6 +1464,7 @@ export type Database = {
           free_count: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           free_count?: number | null
           user_id: string
@@ -1190,6 +1482,7 @@ export type Database = {
           owned_clothes: Json | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1214,6 +1507,7 @@ export type Database = {
           contributor_level: number | null
           display_name: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       homepage_monthly_thanks: {
@@ -1222,6 +1516,7 @@ export type Database = {
           display_order: number | null
           month_start: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       points_leaderboard_current_month: {
@@ -1232,6 +1527,7 @@ export type Database = {
           leaderboard_rank: number | null
           points: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       points_leaderboard_last_month: {
@@ -1242,6 +1538,7 @@ export type Database = {
           leaderboard_rank: number | null
           points: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       points_leaderboard_total: {
@@ -1252,12 +1549,14 @@ export type Database = {
           leaderboard_rank: number | null
           points: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       user_points_summary: {
         Row: {
           total_points: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -1266,8 +1565,21 @@ export type Database = {
         Args: { p_clothes_id: string; p_user_ids: string[] }
         Returns: number
       }
+      admin_permanent_block: {
+        Args: { p_reason?: string; p_target_key: string; p_target_type: string }
+        Returns: Json
+      }
       admin_reject_jury_candidate: {
         Args: { p_candidate_id: string; p_reason: string }
+        Returns: Json
+      }
+      admin_review_action: {
+        Args: {
+          p_action: string
+          p_reason?: string
+          p_target_key: string
+          p_target_type: string
+        }
         Returns: Json
       }
       apply_approved_jury_candidate: {
@@ -1323,6 +1635,15 @@ export type Database = {
             }
             Returns: Json
           }
+      cast_review_check: {
+        Args: {
+          p_reason?: string
+          p_target_key: string
+          p_target_type: string
+          p_verdict: string
+        }
+        Returns: Json
+      }
       complete_existing_clothes_from_pending: {
         Args: {
           p_category: string
@@ -1403,15 +1724,30 @@ export type Database = {
         }
         Returns: string
       }
-      get_correction_review_queue: { Args: never; Returns: Json }
-      get_current_admin_capabilities: { Args: never; Returns: Json }
-      get_jury_review_queue: { Args: never; Returns: Json }
-      get_jury_review_queue_with_evidence: { Args: never; Returns: Json }
-      get_my_correction_requests: { Args: never; Returns: Json }
-      get_my_feature_requests: { Args: never; Returns: Json }
-      get_my_level_benefits: { Args: never; Returns: Json }
+      get_correction_review_queue: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_current_admin_capabilities: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_jury_review_queue: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_jury_review_queue_with_evidence: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_correction_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_feature_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_level_benefits: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_rejected_clothing_submissions: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           can_resubmit: boolean
           category: string
@@ -1422,8 +1758,11 @@ export type Database = {
           rejected_at: string
         }[]
       }
-      is_admin_or_super_admin: { Args: never; Returns: boolean }
-      is_super_admin: { Args: never; Returns: boolean }
+      is_admin_or_super_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       jury_clothes_payload: { Args: { p_clothes_id: string }; Returns: Json }
       jury_field_value_is_missing: {
         Args: { p_field: string; p_payload: Json }
@@ -1450,16 +1789,26 @@ export type Database = {
         Returns: Json
       }
       jury_scores_are_complete: { Args: { p_scores: Json }; Returns: boolean }
-      leave_current_admin_term: { Args: never; Returns: boolean }
-      list_admin_governance: { Args: never; Returns: Json }
+      leave_current_admin_term: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      list_admin_governance: { Args: Record<PropertyKey, never>; Returns: Json }
+      list_current_admins: { Args: Record<PropertyKey, never>; Returns: Json }
       list_feature_requests: {
         Args: { p_filter?: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
-      list_feature_requests_for_admin: { Args: never; Returns: Json }
-      list_low_risk_clothes_review_candidates: { Args: never; Returns: Json }
+      list_feature_requests_for_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      list_low_risk_clothes_review_candidates: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       list_pending_suits_for_review: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           approve_reason: string
           approve_signature_count: number
@@ -1471,8 +1820,9 @@ export type Database = {
           request_count: number
         }[]
       }
+      list_recent_admin_decisions: { Args: { p_limit?: number }; Returns: Json }
       list_rejected_jury_items_for_reopen: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           can_reopen: boolean
           candidate_id: string
@@ -1483,6 +1833,7 @@ export type Database = {
           reopen_signature_count: number
         }[]
       }
+      list_unified_review_queue: { Args: { p_filter?: string }; Returns: Json }
       moderate_feature_request: {
         Args: {
           p_action: string
@@ -1504,6 +1855,10 @@ export type Database = {
       profile_role_to_level: { Args: { p_role: string }; Returns: number }
       reopen_rejected_jury_candidate: {
         Args: { p_candidate_id: string; p_reason: string }
+        Returns: Json
+      }
+      revert_admin_review_decision: {
+        Args: { p_action_id: string; p_reason: string }
         Returns: Json
       }
       review_correction_request: {
@@ -1585,8 +1940,9 @@ export type Database = {
       submit_correction_request_with_evidence: {
         Args: {
           p_clothes_id: string
-          p_evidence_image_path: string
+          p_evidence_image_path?: string
           p_proposed_patch: Json
+          p_reason?: string
         }
         Returns: Json
       }
@@ -1598,6 +1954,7 @@ export type Database = {
         Args: { p_payload: Json; p_re_review_item_id: string }
         Returns: Json
       }
+      submit_suit_contribution: { Args: { p_name: string }; Returns: Json }
       update_profile_username: {
         Args: { p_username: string }
         Returns: {
@@ -1620,6 +1977,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      vote_remove_admin: {
+        Args: { p_reason: string; p_term_id: string }
+        Returns: Json
       }
       withdraw_feature_request: {
         Args: { p_request_id: string }
