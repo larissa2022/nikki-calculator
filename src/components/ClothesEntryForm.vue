@@ -316,5 +316,9 @@ const handleSubmit = () => {
 .btn-submit-contrib { background: linear-gradient(135deg, #a855f7, #ec4899); color: white; border: none; font-size: 15px; font-weight: 900; padding: 12px; border-radius: 14px; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 15px rgba(236, 72, 153, 0.25); margin-top: 10px; }
 .btn-submit-contrib:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35); }
 .btn-submit-contrib:disabled { opacity: 0.7; cursor: not-allowed; background: #cbd5e1; box-shadow: none; }
-@media (max-width: 768px) { .form-row.three-cols { grid-template-columns: 1fr; gap: 12px; } }
+@media (max-width: 767px) {
+  .form-row.three-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .form-row.three-cols > :first-child:nth-last-child(3), .form-row.three-cols > :only-child { grid-column: 1 / -1; }
+  .mini-form-body { gap: 10px; }
+}
 </style>

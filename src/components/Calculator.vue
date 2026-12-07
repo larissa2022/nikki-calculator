@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { ref, computed, watch } from 'vue'
 import {
   CALCULATOR_STATE,
@@ -190,9 +190,11 @@ const displayedOutfitItems = computed(() => {
         </div>
       </div>
     </template>
-    <Transition name="fade">
-      <div v-if="copyError" class="copy-toast" role="status">{{ copyError }}</div>
-    </Transition>
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="copyError" class="copy-toast" role="status">{{ copyError }}</div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -248,6 +250,12 @@ const displayedOutfitItems = computed(() => {
 
 /* 手机端紧凑密度：主题选择 + 分数 + 分组切换 + 基础部件尽量一屏呈现 */
 @media (max-width: 767px) {
+  .calculator-module { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .calculator-module > .control-panel, .score-board, .outfit-filter-bar { flex-shrink: 0; }
+  .calculator-module > .calculator-state { flex-shrink: 0; }
+  .result-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .item-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+  .control-panel select { min-width: 0; flex: 1; text-overflow: ellipsis; }
   .control-panel, .result-panel { border-radius: var(--nk-radius-md); margin-bottom: 8px; }
   .control-panel { padding: 6px 6px 6px 12px; gap: 8px; }
   .control-panel label { font-size: 12px; }

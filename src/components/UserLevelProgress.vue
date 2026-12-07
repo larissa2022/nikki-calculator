@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { USER_LEVELS, getUserRankAndPrivilege } from '../composables/useUserPrivilege'
 
 const props = defineProps({
@@ -10,6 +10,7 @@ const levelMilestones = USER_LEVELS.filter(level => level.level > 0)
 const currentRank = computed(() => getUserRankAndPrivilege(props.totalPoints))
 const progressStyle = computed(() => ({ width: `${currentRank.value.progressPercent}%` }))
 const formatPoints = (points) => new Intl.NumberFormat('zh-CN').format(points)
+const milestonesOpen = ref(false) // 仅移动端生效的折叠状态
 const getLevelState = (level) => {
   if (currentRank.value.level < level.level) return 'locked'
   if (currentRank.value.level === level.level) return 'current'
@@ -56,7 +57,10 @@ const getLevelState = (level) => {
       <span>{{ currentRank.isMaxLevel ? '最高等级' : `${currentRank.progressPercent}%` }}</span>
     </div>
 
-    <ul class="level-milestones" aria-label="等级徽章里程碑">
+    <button type="button" class="milestone-toggle" :aria-expanded="milestonesOpen" @click="milestonesOpen = !milestonesOpen">
+      {{ milestonesOpen ? '收起等级里程碑' : `展开等级里程碑（${levelMilestones.length} 级）` }}
+    </button>
+    <ul class="level-milestones" :class="{ open: milestonesOpen }" aria-label="等级徽章里程碑">
       <li
         v-for="level in levelMilestones"
         :key="level.level"
@@ -109,6 +113,19 @@ const getLevelState = (level) => {
 .level-2 { background: linear-gradient(135deg, #e2e8f0, #cbd5e1); color: #334155; }
 .level-3 { background: linear-gradient(135deg, #fef3c7, #fbbf24); color: #92400e; }
 .level-4 { background: linear-gradient(135deg, #ede9fe, #d8b4fe); color: #6b21a8; }
+
+.milestone-toggle { display: none; }
+
+@media (max-width: 767px) {
+  .level-growth { margin-top: 12px; padding: 12px; border-radius: 14px; }
+  .level-badge { width: 52px; height: 52px; border-radius: 16px; }
+  .level-badge span { font-size: 22px; }
+  .level-growth-copy h4 { font-size: 16px; }
+  .level-progress-track { margin-top: 10px; }
+  .milestone-toggle { display: block; width: 100%; margin-top: 10px; min-height: 34px; border: 1px solid #ddd6fe; border-radius: 10px; background: rgba(255,255,255,.8); color: #6d28d9; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .level-milestones { display: none; margin-top: 8px; }
+  .level-milestones.open { display: grid; }
+}
 
 @media (max-width: 760px) {
   .level-growth-summary { grid-template-columns: auto minmax(0, 1fr); }

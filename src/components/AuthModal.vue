@@ -207,6 +207,7 @@ const submitAuth = async () => {
   <Teleport to="body">
     <div class="modal-overlay" @click.self="$emit('close')">
       <div class="modal-content">
+        <button type="button" class="modal-close-btn" aria-label="关闭" @click="$emit('close')">×</button>
         <h2>
           {{ currentMode === 'login' ? '账号登录' : 
              currentMode === 'register' ? '注册新账号' : 
@@ -243,7 +244,7 @@ const submitAuth = async () => {
           :disabled="isAuthLoading"
         />
 
-        <div v-if="['verify_register', 'reset'].includes(currentMode)" style="position: relative; margin-bottom: 15px;">
+        <div v-if="['verify_register', 'reset'].includes(currentMode)" class="otp-row" style="position: relative; margin-bottom: 15px;">
           <input 
             type="text" 
             v-model="authForm.otpCode" 
@@ -308,7 +309,14 @@ const submitAuth = async () => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@media (max-width: 768px) {
-  .modal-content { width: 92% !important; margin: 0 auto; padding: 24px 20px !important; max-height: 85vh; overflow-y: auto; }
+.modal-close-btn { display: none; }
+
+@media (max-width: 767px) {
+  .modal-content { width: 92% !important; margin: 0 auto; padding: 24px 20px !important; max-height: 85dvh; overflow-y: auto; }
+  .modal-close-btn { display: flex; align-items: center; justify-content: center; position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; border: 0; background: transparent; color: var(--nk-text-soft, #8a8091); font-size: 26px; line-height: 1; cursor: pointer; border-radius: 999px; z-index: 1; }
+  .modal-content h2 { margin-bottom: 14px; padding: 0 28px; }
+  .otp-row { display: flex !important; gap: 8px; align-items: stretch; }
+  .otp-row input { flex: 1; min-width: 0; padding-right: 14px !important; letter-spacing: 2px !important; }
+  .otp-row button { position: static !important; flex-shrink: 0; min-width: 88px; min-height: 46px; padding: 0 10px !important; white-space: nowrap; }
 }
 </style>

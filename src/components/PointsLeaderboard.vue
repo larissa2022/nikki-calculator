@@ -199,6 +199,17 @@ h2 { margin: 0; color: #1e293b; font-size: 24px; font-weight: 900; }
 .pager--top { margin-top: 0; margin-bottom: 12px; }
 .pager button:disabled { cursor: not-allowed; opacity: 0.4; }
 
+@media (max-width: 767px) {
+  .leaderboard-header > div:first-child { display: none; }
+  .leaderboard-header { margin-bottom: 10px; }
+  .pager:not(.pager--top) { display: none; }
+  .pager--top { margin-bottom: 8px; }
+  .period-tabs button { min-height: 34px; font-size: 12px; }
+  .ranking-list li { padding: 10px 12px; }
+  .level-chip { font-size: 10px; }
+  .player span { font-size: 10px; }
+}
+
 @media (max-width: 640px) {
   .leaderboard-header { align-items: stretch; flex-direction: column; }
   .period-tabs { align-self: stretch; }

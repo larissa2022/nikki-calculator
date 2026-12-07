@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import AuthBar from '../components/AuthBar.vue'
 import Calculator from '../components/Calculator.vue'
 import HomepageMonthlyThanks from '../components/HomepageMonthlyThanks.vue'
@@ -59,6 +59,8 @@ const currentTab = ref(normalizeMainTabForSession(
   props.authInitialized
 ))
 
+const shellMainRef = ref(null)
+const isLockedTab = computed(() => ['calculator', 'wardrobe', 'suits', 'jury'].includes(currentTab.value))
 const primaryNav = computed(() => getPrimaryNavKey(currentTab.value))
 const isWardrobeSection = computed(() => primaryNav.value === 'wardrobe')
 const isCommunitySubPage = computed(() => COMMUNITY_SUB_TABS.has(currentTab.value))
@@ -81,6 +83,7 @@ const displayUserName = computed(() => props.userProfile?.username || props.curr
 const switchTab = (tab) => {
   const nextTab = writeMainTab(tab)
   currentTab.value = nextTab
+  nextTick(() => shellMainRef.value?.scrollTo?.({ top: 0 }))
   if (nextTab === 'suits') emit('refresh-catalog')
 }
 
@@ -167,7 +170,31 @@ watch(
       {{ cloudSaveNotice.message }}
     </div>
 
-    <main class="shell-main">
+    <!-- 二级导航条：提到滚动区外常驻 -->
+    <div v-if="isWardrobeSection" class="segmented-bar" role="tablist" aria-label="衣柜子功能">
+      <button
+        v-for="sub in WARDROBE_SUB_TABS"
+        :key="sub.key"
+        type="button"
+        role="tab"
+        :aria-selected="currentTab === sub.key"
+        class="segmented-btn"
+        :class="{ active: currentTab === sub.key }"
+        @click="switchTab(sub.key)"
+      >
+        {{ sub.label }}
+      </button>
+    </div>
+    <div v-else-if="isCommunitySubPage" class="subpage-bar">
+      <button type="button" class="subpage-back" @click="switchTab('community')">← 返回社区</button>
+      <span class="subpage-title">{{ currentSubPageTitle }}</span>
+    </div>
+    <div v-else-if="isMeSubPage" class="subpage-bar">
+      <button type="button" class="subpage-back" @click="switchTab('me')">← 返回我的</button>
+      <span class="subpage-title">{{ currentSubPageTitle }}</span>
+    </div>
+
+    <main ref="shellMainRef" class="shell-main" :class="{ 'shell-main--locked': isLockedTab }">
       <!-- 1. 搭配计算（首屏直达） -->
       <template v-if="currentTab === 'calculator'">
         <HomepageMonthlyThanks />
@@ -185,21 +212,6 @@ watch(
 
       <!-- 2. 衣柜中心（合并：我的衣柜 / 录入衣柜 / 套装图鉴） -->
       <template v-else-if="isWardrobeSection">
-        <div class="segmented-bar" role="tablist" aria-label="衣柜子功能">
-          <button
-            v-for="sub in WARDROBE_SUB_TABS"
-            :key="sub.key"
-            type="button"
-            role="tab"
-            :aria-selected="currentTab === sub.key"
-            class="segmented-btn"
-            :class="{ active: currentTab === sub.key }"
-            @click="switchTab(sub.key)"
-          >
-            {{ sub.label }}
-          </button>
-        </div>
-
         <WardrobeGrid
           v-if="currentTab === 'wardrobe'"
           :wardrobe="fullWardrobeData"
@@ -288,11 +300,6 @@ watch(
       </template>
 
       <template v-else-if="isCommunitySubPage">
-        <div class="subpage-bar">
-          <button type="button" class="subpage-back" @click="switchTab('community')">← 返回社区</button>
-          <span class="subpage-title">{{ currentSubPageTitle }}</span>
-        </div>
-
         <ContributorGallery v-if="currentTab === 'contributors'" :wardrobe="fullWardrobeData" />
         <FeatureRequestBoard
           v-else-if="currentTab === 'suggestions'"
@@ -388,11 +395,6 @@ watch(
       </template>
 
       <template v-else-if="isMeSubPage">
-        <div class="subpage-bar">
-          <button type="button" class="subpage-back" @click="switchTab('me')">← 返回我的</button>
-          <span class="subpage-title">{{ currentSubPageTitle }}</span>
-        </div>
-
         <UserProfile
           v-if="currentTab === 'profile'"
           :key="currentUser?.id || 'guest'"
@@ -415,8 +417,7 @@ watch(
       </nav>
     </footer>
 
-    <!-- 移动端底部固定 4 主 Tab 导航栏（Teleport 到 body，杜绝祖先 backdrop-filter / transform 破坏 fixed 定位；适配 iOS 底部安全区） -->
-    <Teleport to="body">
+    <!-- 移动端底部 4 主 Tab 栏：作为 app-container 末尾 flex 子元素，物理贴底，无需 fixed -->
     <nav class="mobile-bottom-nav" aria-label="底部主导航">
       <button
         v-for="item in PRIMARY_NAV_ITEMS"
@@ -435,7 +436,6 @@ watch(
         <span class="mobile-nav-label">{{ item.label }}</span>
       </button>
     </nav>
-    </Teleport>
   </div>
 </template>
 
@@ -652,8 +652,27 @@ watch(
 .mobile-bottom-nav { display: none; }
 
 @media (max-width: 767px) {
-  .shell-header { margin-bottom: 8px; }
-  .shell-topbar { min-height: 40px; max-height: 48px; padding-bottom: 6px; }
+  .shell-header {
+    flex-shrink: 0;
+    margin-bottom: 0;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 0;
+  }
+  .shell-topbar { flex-wrap: nowrap; min-height: 44px; max-height: 48px; padding-bottom: 6px; }
+  .shell-main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: 8px 12px 14px;
+  }
+  .shell-main--locked {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 6px;
+  }
   .brand-title { font-size: 16px; }
   .brand-mark { font-size: 16px; }
   .desktop-primary-nav { display: none; }
@@ -661,10 +680,10 @@ watch(
 
   .grant-banner,
   .loading-state,
-  .cloud-save-notice { margin-bottom: 8px; padding: 8px 12px; font-size: 12px; }
+  .cloud-save-notice { flex-shrink: 0; margin: 0 12px 6px; padding: 6px 12px; font-size: 12px; line-height: 1.4; }
 
   /* 衣柜分段条：压缩高度，把首屏留给卡片 */
-  .segmented-bar { gap: 4px; padding: 3px; margin-bottom: 8px; border-radius: var(--nk-radius-pill); }
+  .segmented-bar { flex-shrink: 0; gap: 4px; padding: 3px; margin: 4px 12px 0; border-radius: var(--nk-radius-pill); }
   .segmented-btn { min-height: 34px; padding: 6px 4px; font-size: 13px; border-radius: var(--nk-radius-pill); }
 
   /* 社区 / 我的：一屏装下 */
@@ -682,14 +701,12 @@ watch(
   .me-hero-card p { line-height: 1.45; }
   .me-hero-btn { padding: 8px 12px; font-size: 12px; }
 
-  .subpage-bar { margin-bottom: 8px; padding: 4px 8px; }
+  .subpage-bar { flex-shrink: 0; margin: 4px 12px 0; padding: 4px 8px; }
   .subpage-back { min-height: 34px; padding: 4px 10px; }
 
   .mobile-bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex-shrink: 0;
     z-index: 900;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -698,11 +715,8 @@ watch(
     height: calc(var(--nk-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
     padding: 4px 6px env(safe-area-inset-bottom, 0px);
     background: rgba(255, 255, 255, 0.97);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
     border-top: 1px solid #fce7f3;
     box-shadow: 0 -4px 16px rgba(219, 39, 119, 0.08);
-    transform: translateZ(0);
     -webkit-user-select: none;
     user-select: none;
   }

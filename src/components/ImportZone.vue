@@ -6,6 +6,10 @@ import { supabase, logErrorToCloud } from '../api/supabase'
 import { suitService } from '../api/suitService'
 import { getBroadCategory } from '../composables/useScoreEngine'
 import { createScopedDraftKey, readFreshDraft, removeDraft, writeDraft } from '../utils/draftStorage'
+import { useMobileViewport } from '../composables/useMobileViewport'
+
+// 移动端报告页默认折叠大批量明细（仅展示控制）
+const { isMobile: isMobileReport } = useMobileViewport()
 
 const props = defineProps({
   wardrobe: { type: Array, required: true },
@@ -379,7 +383,7 @@ const handleImport = () => {
 </script>
 
 <template>
-  <div class="glass-card p-6 bg-white/80 rounded-2xl shadow-sm border border-slate-100">
+  <div class="import-card glass-card p-6 bg-white/80 rounded-2xl shadow-sm border border-slate-100">
     <div class="mb-4">
       <h2 class="text-xl font-black text-pink-500 m-0 border-b-2 border-dashed border-pink-100 pb-3">📥 极速录入衣柜</h2>
     </div>
@@ -427,9 +431,9 @@ const handleImport = () => {
 
     <Teleport to="body">
       <Transition name="slide-up">
-        <div v-if="importStats.show" class="fixed inset-0 z-[150] bg-slate-50 flex flex-col">
+        <div v-if="importStats.show" class="fixed inset-0 h-[100dvh] z-[150] bg-slate-50 flex flex-col">
           
-          <div class="bg-white px-4 py-3 border-b flex justify-between items-center sticky top-0 z-10 shadow-sm">
+          <div class="import-report-header bg-white px-4 py-3 border-b flex justify-between items-center sticky top-0 z-10 shadow-sm">
             <h3 class="font-black text-lg text-slate-800 m-0">📊 录入结果报告</h3>
             <button class="btn btn-sm btn-ghost font-bold" @click="importStats.show = false">关闭</button>
           </div>
@@ -493,18 +497,18 @@ const handleImport = () => {
               :userId="props.userId"
             />
 
-            <div v-if="importStats.newClothes.length > 0" class="space-y-3">
-              <div class="flex items-center gap-2 px-1">
+            <details v-if="importStats.newClothes.length > 0" class="new-clothes-details space-y-3" :open="!isMobileReport">
+              <summary class="flex items-center gap-2 px-1 cursor-pointer">
                 <span class="text-emerald-500">✨</span>
-                <h4 class="font-black text-sm text-slate-700 m-0">本次成功录入</h4>
-              </div>
-              <div class="max-h-[30vh] overflow-y-auto grid grid-cols-2 gap-2 pr-2 custom-scroll">
+                <h4 class="font-black text-sm text-slate-700 m-0 inline">本次成功录入（{{ importStats.newClothes.length }}）</h4>
+              </summary>
+              <div class="new-clothes-grid grid grid-cols-2 gap-2 mt-3">
                 <div v-for="item in importStats.newClothes" :key="item.id" class="bg-white border border-emerald-100 p-3 rounded-xl shadow-sm">
                   <span class="text-[10px] font-black text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-md">{{ item.category }}</span>
                   <div class="text-sm font-bold text-slate-800 mt-1 truncate">{{ item.name }}</div>
                 </div>
               </div>
-            </div>
+            </details>
 
           </div>
         </div>
@@ -618,4 +622,19 @@ const handleImport = () => {
     grid-template-columns: 1fr;
   }
 }
-</style>
+@media (min-width: 768px) {
+  .new-clothes-grid { max-height: 30vh; overflow-y: auto; padding-right: 8px; }
+}
+
+@media (max-width: 767px) {
+  .import-card { padding: 12px; border-radius: 16px; }
+  .import-card > div.mb-4 { margin-bottom: 8px; }
+  .import-card > div.mb-4 h2 { font-size: 16px; padding-bottom: 8px; }
+  .import-card .flex.flex-col.gap-3 { gap: 8px; }
+  .import-card textarea { height: 7rem; min-height: 0; font-size: 16px; }
+  .import-card select { font-size: 16px; min-height: 40px; height: 40px; }
+  .mode-switch button { min-height: 36px; padding: 6px 8px; }
+  .code-import-grid { gap: 8px; }
+  .code-import-tip { font-size: 11px; line-height: 1.4; }
+  .import-report-header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+}</style>

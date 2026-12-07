@@ -564,8 +564,13 @@ const submitMissingSuits = async (namesArray) => {
 /* ==========================================
    📱 5. 手机端专属适配策略（对齐全局 Design Tokens）
    ========================================== */
-@media (max-width: 768px) {
-  .suit-gallery { padding: 0; }
+@media (max-width: 767px) {
+  .suit-gallery { padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .batch-import-collapsible, .gallery-header-row, .suit-top-pager { flex-shrink: 0; }
+  .visual-gallery-zone { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* 批量导入面板展开时限制高度并内滚，避免顶出套装列表 */
+  .batch-import-zone { max-height: 38dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+  .batch-import-zone textarea { font-size: 16px; }
   /* 分段条已标明“套装图鉴”，手机端隐藏重复标题，控制区压缩为两行 */
   .batch-import-collapsible { margin-bottom: 8px; }
   .batch-toggle-btn { min-height: 38px; padding: 8px 12px; font-size: 12.5px; }
@@ -579,7 +584,7 @@ const submitMissingSuits = async (namesArray) => {
   .filter-tabs button { flex: 1; min-height: 32px; padding: 4px 8px; border-radius: 999px; }
   .suit-top-pager { margin-bottom: 6px; }
   .suit-inline-pager button { width: 34px; height: 34px; }
-  .suit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; touch-action: pan-y; }
+  .suit-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; align-content: start; padding-bottom: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; touch-action: pan-y; }
   .suit-card { padding: 10px; gap: 6px; border-color: var(--nk-line, #f3e6ee); border-radius: var(--nk-radius-md, 14px); }
   .suit-card:hover { transform: none; }
   .suit-card:active { transform: scale(0.98); }
@@ -587,8 +592,9 @@ const submitMissingSuits = async (namesArray) => {
   .btn-unlock, .no-parts-note { min-height: 32px; padding: 5px; }
   .empty-state { grid-column: 1 / -1; padding: 20px 0; }
   .detail-modal { width: 94% !important; max-width: none; max-height: 82dvh; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 20px; }
-  .parts-list { grid-template-columns: 1fr; gap: 8px; }
-  .pagination { gap: 12px; margin-top: 12px; }
+  .parts-list { grid-template-columns: 1fr; gap: 8px; flex: 1 1 auto; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; margin-bottom: 12px; }
+  .modal-header, .modal-subtitle, .modal-actions { flex-shrink: 0; }
+  .pagination { display: none; }
   .page-btn { min-height: 36px; padding: 6px 14px; }
 }
 </style>

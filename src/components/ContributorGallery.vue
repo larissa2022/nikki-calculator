@@ -201,6 +201,19 @@ time { color: #94a3b8; font-size: 9px; font-weight: 700; white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .error-state { border-color: #fecdd3; }
 
+@media (max-width: 767px) {
+  .gallery-header > div:first-child { display: none; }
+  .gallery-header {
+    position: sticky; top: 0; z-index: 5; margin-bottom: 8px; padding: 4px 0 6px;
+    background: var(--nk-bg, #fff7fa);
+  }
+  .search-box input { min-height: 38px; font-size: 16px; }
+  .pager:not(.pager--top) { display: none; }
+  .pager--top { margin-bottom: 8px; }
+  .entry-card { padding: 12px; }
+  .entry-grid { gap: 8px; }
+}
+
 @media (max-width: 640px) {
   .gallery-header { align-items: stretch; flex-direction: column; }
   .search-box { flex-basis: auto; }

@@ -103,12 +103,16 @@ onMounted(async () => {
 }
 @keyframes thanks-scroll { to { transform: translateX(calc(-50% - 12px)); } }
 @media (prefers-reduced-motion: reduce) {
-  .monthly-thanks__track--moving { width: auto; flex-wrap: wrap; animation: none; }
-  .monthly-thanks__viewport { -webkit-mask-image: none; mask-image: none; }
+  .monthly-thanks__track--moving { width: max-content; flex-wrap: nowrap; animation: none; }
+  .monthly-thanks__viewport { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-mask-image: none; mask-image: none; }
+  .monthly-thanks__viewport::-webkit-scrollbar { display: none; }
   .monthly-thanks__name--duplicate { display: none; }
 }
+@media (max-width: 767px) {
+  .monthly-thanks { gap: 8px; padding: 0 12px; height: 30px; margin-bottom: 6px; flex-shrink: 0; }
+  .monthly-thanks__track { line-height: 28px; }
+}
 @media (max-width: 680px) {
-  .monthly-thanks { gap: 8px; padding: 0 12px; }
   .monthly-thanks h2 { display: none; }
 }
 </style>

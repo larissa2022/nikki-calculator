@@ -489,12 +489,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <section class="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
+  <div class="jury-root space-y-5">
+    <section class="jury-header rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 class="text-xl font-black text-slate-800">⚖️ 陪审团</h2>
-          <p class="mt-1 text-xs font-bold leading-relaxed text-slate-500">
+          <p class="jury-rules mt-1 text-xs font-bold leading-relaxed text-slate-500">
             每位用户只能提交一次投票；等级决定票权。至少 5 位用户赞同且加权赞同领先时通过；至少 3 位用户反对且加权反对领先 3 票时退回重审。
           </p>
         </div>
@@ -790,23 +790,45 @@ onBeforeUnmount(() => {
 .jury-card-viewport { min-width: 0; touch-action: pan-y; }
 .jury-card { min-width: 0; }
 
-@media (max-width: 640px) {
-  .jury-card {
-    max-height: calc(100dvh - 11.5rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 16px;
+@media (max-width: 767px) {
+  .jury-root {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
+  .jury-root > * { margin-top: 0 !important; margin-bottom: 0 !important; flex-shrink: 0; }
+  .jury-header {
+    padding: 8px 12px;
+    border-radius: 14px;
+  }
+  .jury-header > div { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .jury-header h2 { font-size: 16px; line-height: 1.3; }
+  .jury-header button { padding: 6px 12px; font-size: 12px; min-height: 34px; }
+  .jury-rules { display: none; }
   .jury-card-nav {
-    position: sticky;
-    top: 8px;
-    z-index: 20;
-    margin-inline: 8px;
-    padding: 6px;
+    margin: 0;
+    padding: 4px;
     border: 1px solid #f3e8ff;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(10px);
+    background: #fff;
   }
-}
-</style>
+  .jury-card-nav button { height: 36px; }
+  .jury-card-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .jury-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: 12px;
+    border-radius: 14px;
+  }
+  .jury-card > div.mt-4 { margin-top: 10px; padding: 10px; }
+}</style>

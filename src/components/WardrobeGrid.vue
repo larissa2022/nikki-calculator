@@ -193,7 +193,7 @@ const batchDelete = () => {
     </div>
 
     <div
-      class="grid-wrapper"
+      class="grid-wrapper" :class="{ 'is-select-mode': isSelectMode }"
       v-if="paginatedClothes.length > 0"
       @touchstart.passive="swipePager.onTouchStart"
       @touchend.passive="swipePager.onTouchEnd"
@@ -348,15 +348,18 @@ const batchDelete = () => {
   .mini-search { max-width: none; }
   .mini-search input { font-size: 16px; min-height: 36px; padding: 6px 12px; }
   .batch-toggle { min-height: 36px; height: 36px; padding: 0 12px; flex-shrink: 0; }
-  .category-strip { gap: 5px; padding-bottom: 6px; margin: 0 -12px 8px; padding-left: 12px; padding-right: 12px; scroll-padding-left: 12px; }
+  .wardrobe-gallery { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .collection-header, .category-strip, .top-pager-bar { flex-shrink: 0; }
+  .category-strip { gap: 5px; padding: 0 0 6px; margin: 0 0 8px; max-width: 100%; }
   .nav-pill { padding: 5px 12px; min-height: 30px; }
   .top-pager-bar { margin-bottom: 6px; }
   .inline-pager button { width: 34px; height: 34px; }
-  .grid-wrapper { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; touch-action: pan-y; }
+  .grid-wrapper { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; align-content: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; touch-action: pan-y; padding-bottom: 6px; }
+  .grid-wrapper.is-select-mode { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   .inner-box { min-height: 58px; padding: 6px 8px; }
   .name-text { font-size: 12.5px; }
   .btn-close-x { padding: 4px 6px; margin: -4px -6px -4px 0; }
-  .simple-pager { margin-top: 10px; }
-  .empty-holder { padding: 24px 0; text-align: center; color: var(--nk-text-soft, #8a8091); font-size: 13px; }
+  .simple-pager { display: none; }
+  .empty-holder { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 0; text-align: center; color: var(--nk-text-soft, #8a8091); font-size: 13px; }
 }
 </style>

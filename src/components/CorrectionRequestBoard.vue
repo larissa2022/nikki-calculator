@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useMobileViewport } from '../composables/useMobileViewport'
 import { supabase } from '../api/supabase'
 import {
   createCorrectionRequestGate,
@@ -290,6 +291,20 @@ const submitReport = async () => {
 }
 
 const activeBoardTab = ref('submit')
+
+// 移动端专属："我的记录"简洁分页（每页 6 条），PC 端展示全部
+const { isMobile } = useMobileViewport()
+const HISTORY_MOBILE_PAGE_SIZE = 6
+const historyPage = ref(1)
+const historyTotalPages = computed(() => Math.max(1, Math.ceil(requests.value.length / HISTORY_MOBILE_PAGE_SIZE)))
+const visibleRequests = computed(() => {
+  if (!isMobile.value) return requests.value
+  const start = (historyPage.value - 1) * HISTORY_MOBILE_PAGE_SIZE
+  return requests.value.slice(start, start + HISTORY_MOBILE_PAGE_SIZE)
+})
+watch(historyTotalPages, total => {
+  if (historyPage.value > total) historyPage.value = total
+})
 const formatDate = value => {
   if (!value) return '时间未知'
   const date = new Date(value)
@@ -518,7 +533,7 @@ onBeforeUnmount(() => {
           <span>提交后的进度会显示在这里。</span>
         </div>
         <div v-else class="history-list">
-          <article v-for="item in requests" :key="item.requestId" class="history-card">
+          <article v-for="item in visibleRequests" :key="item.requestId" class="history-card">
             <header>
               <div>
                 <strong>{{ item.clothesName }}</strong>
@@ -535,6 +550,11 @@ onBeforeUnmount(() => {
             <time :datetime="item.createdAt || undefined">提交于 {{ formatDate(item.createdAt) }}</time>
           </article>
         </div>
+        <nav v-if="!isLoading && !loadError && historyTotalPages > 1" class="history-pager" aria-label="我的记录分页">
+          <button type="button" class="secondary-btn" :disabled="historyPage === 1" @click="historyPage--">上一页</button>
+          <span>第 {{ historyPage }} / {{ historyTotalPages }} 页</span>
+          <button type="button" class="secondary-btn" :disabled="historyPage === historyTotalPages" @click="historyPage++">下一页</button>
+        </nav>
       </section>
     </template>
   </section>
@@ -611,6 +631,17 @@ dl div { display: grid; grid-template-columns: 68px 1fr; gap: 8px; }
 dt { color: #94a3b8; font-size: 11px; font-weight: 800; }
 dd { margin: 0; color: #475569; font-size: 12px; font-weight: 650; line-height: 1.55; word-break: break-word; }
 time { color: #94a3b8; font-size: 10px; font-weight: 700; }
+.history-pager { display: none; }
+@media (max-width: 767px) {
+  .board-header { display: none; }
+  .report-form, .history-section { padding: 12px; border-radius: 14px; }
+  .form-section { margin-bottom: 12px; }
+  .search-results { max-height: 45dvh; }
+  .history-header { margin-bottom: 8px; }
+  .history-header h3 { font-size: 16px; }
+  .history-card { padding: 11px; }
+  .history-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; color: #64748b; font-size: 11px; font-weight: 800; }
+}
 @media (max-width: 640px) {
   .form-grid { grid-template-columns: 1fr; }
   .search-row { align-items: stretch; }

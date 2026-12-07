@@ -46,7 +46,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
+  <section class="adm-board rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-xl font-black text-slate-800">↩️ 重新审核</h3>
@@ -61,7 +61,7 @@ onMounted(load)
     <p v-else-if="items.length === 0" class="rounded-xl bg-slate-50 py-8 text-center font-bold text-slate-400">暂无可重新审理的永久驳回事项。</p>
 
     <div v-else class="space-y-3">
-      <article v-for="item in items" :key="item.candidate_id" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 sm:flex-row sm:items-center">
+      <article v-for="item in items" :key="item.candidate_id" class="adm-card flex flex-col justify-between gap-3 rounded-xl border border-slate-100 p-4 sm:flex-row sm:items-center">
         <div>
           <div class="font-black text-slate-800">《{{ item.clothes_name }}》</div>
           <div class="mt-1 text-xs font-bold text-slate-500">原驳回理由：{{ item.rejected_reason }} · {{ item.rejected_at ? new Date(item.rejected_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '未知' }}</div>
@@ -72,3 +72,11 @@ onMounted(load)
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .adm-board { padding: 12px; border-radius: 14px; box-shadow: none; }
+  .adm-card { padding: 12px; }
+  .adm-card > button { width: 100%; min-height: 40px; padding-left: 10px; padding-right: 10px; }
+}
+</style>

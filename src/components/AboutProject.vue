@@ -52,4 +52,17 @@ article p { margin: 7px 0 0; color: #64748b; font-size: 11px; font-weight: 650; 
 .support-callout button { border: 0; border-radius: 12px; padding: 11px 15px; background: #7c3aed; color: white; font-size: 12px; font-weight: 900; cursor: pointer; }
 @media (max-width: 720px) { .about-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .support-callout { align-items: stretch; flex-direction: column; } }
+@media (max-width: 767px) {
+  .about-page { padding: 0 0 12px; }
+  .eyebrow { display: none; }
+  h2 { display: none; }
+  .lead { margin-top: 0; font-size: 12px; line-height: 1.6; }
+  .about-grid { gap: 8px; margin-top: 12px; }
+  article { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 12px; border-radius: 14px; }
+  article span { grid-row: 1; grid-column: 1; font-size: 22px; }
+  article h3 { grid-row: 1; grid-column: 2; margin: 0; font-size: 14px; }
+  article p { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; line-height: 1.55; }
+  .support-callout { margin-top: 10px; padding: 12px; gap: 10px; border-radius: 14px; }
+  .support-callout button { min-height: 38px; }
+}
 </style>

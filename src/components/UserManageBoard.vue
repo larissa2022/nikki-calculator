@@ -11,6 +11,7 @@ const props = defineProps({
 // ==========================================
 // 全站大盘逻辑
 // ==========================================
+const mobileSeg = ref('admin')
 const userPage = ref(1)
 const userPageSize = 10
 
@@ -27,7 +28,11 @@ const formatDate = (ds) => new Date(ds).toLocaleString();
 
 <template>
   <div>
-    <section class="section-card user-section" style="border-left: 4px solid #7c3aed; background: #f5f3ff;">
+    <div class="mobile-seg" role="tablist">
+      <button type="button" :class="{ active: mobileSeg === 'admin' }" @click="mobileSeg = 'admin'">管理团队</button>
+      <button type="button" :class="{ active: mobileSeg === 'players' }" @click="mobileSeg = 'players'">活跃玩家</button>
+    </div>
+    <section class="section-card user-section" :class="{ 'seg-hidden': mobileSeg !== 'admin' }" style="border-left: 4px solid #7c3aed; background: #f5f3ff;">
       <div class="section-header">
         <h3 class="purple-title">🛡️ 管理与决策团队</h3>
         <span class="badge">席位：{{ adminUsers.length }}</span>
@@ -54,7 +59,7 @@ const formatDate = (ds) => new Date(ds).toLocaleString();
       </div>
     </section>
 
-    <section class="section-card user-section mt-6">
+    <section class="section-card user-section mt-6" :class="{ 'seg-hidden': mobileSeg !== 'players' }">
       <div class="section-header">
         <h3 class="purple-title">👥 全站活跃玩家档案</h3>
         <span class="badge">总数：{{ regularUsers.length }}</span>
@@ -122,4 +127,18 @@ const formatDate = (ds) => new Date(ds).toLocaleString();
 .pagination-admin { display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 20px; font-size: 13px; font-weight: bold; color: #64748b; }
 .pagination-admin button { background: white; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
 .pagination-admin button:disabled { opacity: 0.5; cursor: not-allowed; }
+.mobile-seg { display: none; }
+@media (max-width: 767px) {
+  .mobile-seg { display: flex; gap: 6px; margin-bottom: 10px; padding: 3px; background: #f3f4f6; border-radius: 12px; }
+  .mobile-seg button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; font-size: 13px; font-weight: 900; color: #64748b; }
+  .mobile-seg button.active { background: white; color: #7c3aed; box-shadow: 0 1px 4px rgba(124,58,237,0.15); }
+  .section-card.seg-hidden { display: none; }
+  .section-card { padding: 14px; margin-bottom: 12px; border-radius: 14px; }
+  .section-card.mt-6 { margin-top: 0; }
+  .section-header { margin-bottom: 12px; }
+  .purple-title { font-size: 15px; }
+  .users-table th, .users-table td { padding: 8px 10px; white-space: nowrap; }
+  .pagination-admin { gap: 12px; margin-top: 12px; }
+  .pagination-admin button { min-width: 44px; min-height: 44px; }
+}
 </style>

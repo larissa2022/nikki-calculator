@@ -85,5 +85,15 @@ const handleLogout = async () => {
 
 @media (max-width: 767px) {
   .btn-profile { display: none; }
+  .auth-bar { position: relative; flex-wrap: nowrap; }
+  .user-info { flex-wrap: nowrap; min-width: 0; }
+  .user-email { max-width: 96px; min-height: 34px; display: inline-flex; align-items: center; }
+  .btn-login, .btn-logout { min-height: 34px; white-space: nowrap; }
+  .auth-notice {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
+    background: rgba(255, 255, 255, 0.96); border: 1px solid var(--nk-line, #f3e6ee);
+    border-radius: 8px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    pointer-events: none;
+  }
 }
 </style>

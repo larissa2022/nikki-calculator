@@ -53,7 +53,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
+  <section class="adm-board rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:p-6">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-xl font-black text-slate-800">📦 套装审核</h3>
@@ -70,7 +70,7 @@ onMounted(load)
     <p v-else-if="items.length === 0" class="rounded-xl bg-slate-50 py-8 text-center font-bold text-slate-400">暂无待审核套装。</p>
 
     <div v-else class="space-y-3">
-      <article v-for="item in items" :key="item.name" class="rounded-xl border border-slate-100 p-4">
+      <article v-for="item in items" :key="item.name" class="adm-card rounded-xl border border-slate-100 p-4">
         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <div class="font-black text-slate-800">《{{ item.name }}》 · {{ item.request_count }} 人申请</div>
@@ -82,7 +82,7 @@ onMounted(load)
             </div>
             <p v-if="item.reject_reason" class="mt-2 text-xs font-bold text-rose-600">现有驳回提案：{{ item.reject_reason }}</p>
           </div>
-          <div class="flex shrink-0 gap-2">
+          <div class="adm-btns flex shrink-0 gap-2">
             <button class="rounded-lg border border-rose-200 px-4 py-2 text-sm font-black text-rose-600 disabled:opacity-50" :disabled="Boolean(activeName) || item.my_decision === 'approve'" @click="decide(item, 'reject')">确认驳回</button>
             <button class="rounded-lg bg-blue-500 px-4 py-2 text-sm font-black text-white disabled:opacity-50" :disabled="Boolean(activeName) || item.my_decision === 'reject'" @click="decide(item, 'approve')">确认通过</button>
           </div>
@@ -91,3 +91,12 @@ onMounted(load)
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+  .adm-board { padding: 12px; border-radius: 14px; box-shadow: none; }
+  .adm-card { padding: 12px; }
+  .adm-btns { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .adm-btns > button { padding-left: 8px; padding-right: 8px; min-height: 40px; }
+}
+</style>
