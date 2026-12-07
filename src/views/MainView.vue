@@ -21,7 +21,7 @@ const SuitGallery = defineAsyncComponent(() => import('../components/SuitGallery
 const ContributorGallery = defineAsyncComponent(() => import('../components/ContributorGallery.vue'))
 const PointsLeaderboard = defineAsyncComponent(() => import('../components/PointsLeaderboard.vue'))
 const CorrectionRequestBoard = defineAsyncComponent(() => import('../components/CorrectionRequestBoard.vue'))
-const JuryReviewBoard = defineAsyncComponent(() => import('../components/JuryReviewBoard.vue'))
+const UnifiedReviewHall = defineAsyncComponent(() => import('../components/UnifiedReviewHall.vue'))
 const UserProfile = defineAsyncComponent(() => import('../components/UserProfile.vue'))
 const AboutProject = defineAsyncComponent(() => import('../components/AboutProject.vue'))
 const DonationSupport = defineAsyncComponent(() => import('../components/DonationSupport.vue'))
@@ -67,12 +67,12 @@ const isCommunitySubPage = computed(() => COMMUNITY_SUB_TABS.has(currentTab.valu
 const isMeSubPage = computed(() => ME_SUB_TABS.has(currentTab.value))
 
 const SUB_PAGE_TITLES = {
-  jury: '陪审团',
+  jury: '待核对大厅',
   corrections: '图鉴报错',
   leaderboard: '积分排行',
   contributors: '贡献名录',
   suggestions: '优化建议',
-  profile: '个人资料与积分权益',
+  profile: '个人资料与积分荣誉',
   about: '关于项目',
   donate: '自愿打赏'
 }
@@ -153,7 +153,7 @@ watch(
       class="grant-banner"
       role="status"
     >
-      {{ adminCapabilities.term_source === 'monthly' ? '您已自动获得本期社区管理员权限' : (adminCapabilities.term_source === 'legacy_transition' ? '您的旧管理员权限已转换为本期任期' : '您已获得本期社区管理员权限') }}，可前往“我的 → 图鉴管理”处理审核。
+      {{ adminCapabilities.term_source === 'monthly' ? '您已自动成为本月社区管理员' : '您已获得社区管理员权限' }}，可前往“待核对大厅”或“我的 → 图鉴管理”快速审核。
     </div>
 
     <div v-if="isLoading" class="loading-state" role="status">
@@ -252,10 +252,10 @@ watch(
 
           <div class="hub-grid">
             <button type="button" class="hub-card" @click="openCommunityEntry('jury', true)">
-              <span class="hub-card__icon" aria-hidden="true">⚖️</span>
+              <span class="hub-card__icon" aria-hidden="true">✅</span>
               <span class="hub-card__body">
-                <strong>陪审团</strong>
-                <small>{{ currentUser ? '核对争议图鉴并投票' : '登录后参与核对投票' }}</small>
+                <strong>待核对大厅</strong>
+                <small>{{ currentUser ? '核对新图鉴与纠错，3人确认自动生效 (+2分)' : '登录后参与核对 (+2分)' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -264,7 +264,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">🛠️</span>
               <span class="hub-card__body">
                 <strong>图鉴报错</strong>
-                <small>{{ currentUser ? '反馈数据错误并附截图' : '登录后提交图鉴纠错' }}</small>
+                <small>{{ currentUser ? '反馈数据错误（截图可选），通过得 +5 分' : '登录后提交图鉴纠错' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -318,12 +318,13 @@ watch(
           :userId="currentUser?.id || ''"
           :wardrobe="fullWardrobeData"
         />
-        <JuryReviewBoard
+        <UnifiedReviewHall
           v-else-if="currentTab === 'jury'"
           :key="currentUser?.id || 'guest'"
-          :isLoggedIn="Boolean(currentUser)"
-          :canPermanentlyReject="adminCapabilities.can_permanently_reject === true"
-          :isSuperAdmin="adminCapabilities.is_super_admin === true"
+          :is-logged-in="Boolean(currentUser)"
+          :is-admin-prop="Boolean(isAdmin)"
+          :is-super-admin-prop="adminCapabilities.is_super_admin === true"
+          @catalog-updated="emit('refresh-catalog', { immediate: true })"
         />
       </template>
 
@@ -358,8 +359,8 @@ watch(
             >
               <span class="hub-card__icon" aria-hidden="true">🛡️</span>
               <span class="hub-card__body">
-                <strong>图鉴管理后台</strong>
-                <small>{{ adminCapabilities.is_super_admin ? '站长审核、仲裁与任期治理' : '社区管理员审核与共签工作台' }}</small>
+                <strong>图鉴管理</strong>
+                <small>{{ adminCapabilities.is_super_admin ? '统一审核、优化建议与站长兜底' : '快速审核、一键撤销与成员牵制' }}</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>

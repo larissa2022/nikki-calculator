@@ -38,8 +38,8 @@ test('P0-2 回归：CorrectionReviewBoard 支持 0.5 分值并展示证据图片
   assert.equal(src.includes('游戏图鉴证据截图'), true)
 })
 
-test('P0-2 回归：MainView 为陪审团与个人中心绑定用户 key 隔离状态', () => {
+test('P0-2 回归：MainView 为待核对大厅与个人中心绑定用户 key 隔离状态', () => {
   const src = read('src/views/MainView.vue')
-  assert.match(src, /<JuryReviewBoard[\s\S]*?:key="currentUser\?\.id \|\| 'guest'"/)
+  assert.match(src, /<UnifiedReviewHall[\s\S]*?:key="currentUser\?\.id \|\| 'guest'"/)
   assert.match(src, /<UserProfile[\s\S]*?:key="currentUser\?\.id \|\| 'guest'"/)
 })
