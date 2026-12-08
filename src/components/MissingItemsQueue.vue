@@ -331,54 +331,68 @@ const submitContribution = async (name) => {
 }
 </script>
 <template>
-  <div v-if="lastNotFoundNames.length > 0" class="space-y-3">
-    <div class="flex items-center gap-2 px-1">
+  <div v-if="lastNotFoundNames.length > 0" class="space-y-2">
+    <div class="flex items-center gap-1.5 px-1">
       <span class="text-rose-500">⚠️</span>
-      <h4 class="font-black text-sm text-slate-700 m-0">图鉴缺失项 (建议补录)</h4>
+      <h4 class="font-black text-xs text-slate-700 m-0">图鉴缺失项（点右侧补录）</h4>
     </div>
 
-    <div class="space-y-3">
-      <div v-for="name in displayNotFoundNames" :key="name" class="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-sm">
+    <div class="space-y-2">
+      <div v-for="name in displayNotFoundNames" :key="name" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 shadow-sm">
         <div class="flex justify-between items-center gap-3">
-          <span class="font-black text-slate-700 truncate">{{ name }}</span>
+          <span class="font-black text-sm text-slate-700 truncate">{{ name }}</span>
           <button
             type="button"
-            class="btn btn-xs btn-outline btn-secondary rounded-full shrink-0"
-            @click="activeContribution = (activeContribution === name ? null : name)"
+            class="btn btn-xs btn-secondary rounded-full shrink-0 font-black"
+            @click="activeContribution = name"
           >
-            {{ activeContribution === name ? '收起' : '完善资料' }}
+            去补录
           </button>
         </div>
-
-        <Transition name="slide">
-          <div v-if="activeContribution === name" class="mt-4 pt-4 border-t border-dashed">
-            <ClothesEntryForm
-              :key="activeContribution"
-              :form="contribForm"
-              v-model:suitSearchText="suitSearchText"
-          :availableSuits="props.availableSuits"
-          :isSubmitting="isSubmittingContrib"
-          submitText="🚀 提交图鉴申请"
-          submitLoadingText="正在提交申请..."
-          suitNotFoundText="一键申请并应用"
-              :showGameIdWarning="true"
-              @submit="submitContribution(name)"
-              @create-suit="applyShadowSuit"
-            >
-              <template #admin-tips>
-                <div v-if="submitHint" class="submit-hint">
-                  {{ submitHint }}
-                </div>
-              </template>
-            </ClothesEntryForm>
-          </div>
-        </Transition>
       </div>
 
-      <div v-if="lastNotFoundNames.length > 3" class="text-center py-2 text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-        还有 {{ lastNotFoundNames.length - 3 }} 件缺失服装正在排队
+      <div v-if="lastNotFoundNames.length > 3" class="text-center py-1.5 text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        还有 {{ lastNotFoundNames.length - 3 }} 件缺失项
       </div>
     </div>
+
+    <!-- 全屏单屏两步补录抽屉（彻底避免在结果报告页内长滑动） -->
+    <Teleport to="body">
+      <div
+        v-if="activeContribution"
+        class="fixed inset-0 h-[100dvh] z-[1200] bg-white flex flex-col overflow-hidden"
+      >
+        <div class="px-4 py-3 border-b flex items-center justify-between shrink-0 bg-white">
+          <button type="button" class="btn btn-xs btn-ghost font-bold text-slate-600" @click="activeContribution = null">← 返回</button>
+          <h4 class="font-black text-sm text-slate-800 m-0 truncate max-w-[60%]">补录：{{ activeContribution }}</h4>
+          <span class="w-12" aria-hidden="true"></span>
+        </div>
+
+        <div class="flex-1 min-h-0 p-3 overflow-hidden">
+          <ClothesEntryForm
+            :key="activeContribution"
+            :form="contribForm"
+            v-model:suitSearchText="suitSearchText"
+            :availableSuits="props.availableSuits"
+            :isSubmitting="isSubmittingContrib"
+            :stepMode="true"
+            :showRuleNote="false"
+            submitText="🚀 提交补录申请"
+            submitLoadingText="提交中..."
+            suitNotFoundText="申请新套装"
+            :showGameIdWarning="true"
+            @submit="submitContribution(activeContribution)"
+            @create-suit="applyShadowSuit"
+          >
+            <template #admin-tips>
+              <div v-if="submitHint" class="submit-hint">
+                {{ submitHint }}
+              </div>
+            </template>
+          </ClothesEntryForm>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 <style scoped>

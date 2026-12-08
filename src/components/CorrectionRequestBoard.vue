@@ -350,9 +350,8 @@ onBeforeUnmount(() => {
   <section class="correction-board" aria-labelledby="correction-title">
     <header class="board-header">
       <div>
-        <p class="eyebrow">正式图鉴纠错</p>
-        <h2 id="correction-title">报告资料问题</h2>
-        <p>选择错误项目并改成正确内容，提交后进入待核对大厅，3 人确认或管理员审核通过即更新图鉴（+5 分）。</p>
+        <h2 id="correction-title">图鉴纠错</h2>
+        <p>选出错误字段并填正确值，通过得 +5 分</p>
       </div>
     </header>
 
@@ -486,8 +485,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="form-section">
-            <label for="correction-evidence">4. 附带游戏内图鉴截图（可选）</label>
-            <p class="evidence-help">可不传图直接提交；如方便附带游戏内图鉴截图，有助于大家更快核对通过。</p>
+            <label for="correction-evidence">4. 截图凭证（可选）</label>
             <label class="evidence-picker" for="correction-evidence">
               <input
                 :key="evidenceInputKey"
