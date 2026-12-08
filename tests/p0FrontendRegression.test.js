@@ -52,3 +52,20 @@ test('P0-2 回归：MainView 为待核对大厅与个人中心绑定用户 key �
   assert.match(src, /<UnifiedReviewHall[\s\S]*?:key="currentUser\?\.id \|\| 'guest'"/)
   assert.match(src, /<UserProfile[\s\S]*?:key="currentUser\?\.id \|\| 'guest'"/)
 })
+
+test('BUG-20261208-020 回归：未登录隐藏并禁用录入衣柜，补录校验与网络超时报错彻底分离', () => {
+  const mainViewSrc = read('src/views/MainView.vue')
+  const importZoneSrc = read('src/components/ImportZone.vue')
+  const missingQueueSrc = read('src/components/MissingItemsQueue.vue')
+
+  assert.equal(mainViewSrc.includes("WARDROBE_SUB_TABS.filter(sub => sub.key !== 'import')"), true)
+  assert.equal(mainViewSrc.includes("v-else-if=\"currentTab === 'import' && currentUser\""), true)
+  assert.equal(mainViewSrc.includes("@open-import=\"openCommunityEntry('import', true)\""), true)
+
+  assert.equal(importZoneSrc.includes("if (!props.isLoggedIn) return alert('请先登录后再录入衣柜')"), true)
+  assert.equal(importZoneSrc.includes(':isLoggedIn="props.isLoggedIn"'), true)
+
+  assert.equal(missingQueueSrc.includes("sessionErr.code = 'AUTH_SESSION_MISSING'"), true)
+  assert.equal(missingQueueSrc.includes("err.message.includes('校验失败')"), false)
+  assert.equal(missingQueueSrc.includes("if (!props.isLoggedIn)"), true)
+})

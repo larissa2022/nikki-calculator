@@ -211,8 +211,7 @@ const missingCodeContributionPrefills = computed(() => Object.fromEntries(
 
 const saveImportedWardrobe = async (updatedOwnedIds) => {
   if (!props.isLoggedIn) {
-    emit('update:ownedIds', updatedOwnedIds)
-    return updatedOwnedIds
+    throw new Error('请先登录后再录入衣柜')
   }
 
   const { data: { user }, error: authErr } = await withTimeout(
@@ -489,6 +488,7 @@ const submitMissingSuitsToReview = async () => {
 }
 
 const handleImport = () => {
+  if (!props.isLoggedIn) return alert('请先登录后再录入衣柜')
   if (importMode.value === 'code') return handleCodeImport()
   if (importMode.value === 'suit') return handleSuitImport()
   return handleNameImport()
@@ -570,7 +570,7 @@ const handleImport = () => {
               </div>
             </div>
 
-            <MissingItemsQueue v-model="lastNotFoundNames" :availableSuits="availableSuits" :userId="props.userId" />
+            <MissingItemsQueue v-model="lastNotFoundNames" :availableSuits="availableSuits" :isLoggedIn="props.isLoggedIn" :userId="props.userId" />
 
             <div v-if="importStats.missingSuits.length > 0" class="space-y-2 bg-white border border-pink-100 rounded-xl p-3">
               <div class="flex items-center justify-between gap-2">
@@ -624,6 +624,7 @@ const handleImport = () => {
               v-model="missingCodeContributionNames"
               :availableSuits="availableSuits"
               :prefills="missingCodeContributionPrefills"
+              :isLoggedIn="props.isLoggedIn"
               :userId="props.userId"
             />
 
