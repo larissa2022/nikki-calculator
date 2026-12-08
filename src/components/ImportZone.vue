@@ -4,6 +4,7 @@ import { useWardrobe } from '../composables/useWardrobe'
 import MissingItemsQueue from './MissingItemsQueue.vue'
 import { supabase, logErrorToCloud } from '../api/supabase'
 import { suitService } from '../api/suitService'
+import { submitSuitContribution } from '../api/unifiedReviewService'
 import { getBroadCategory } from '../composables/useScoreEngine'
 import { createScopedDraftKey, readFreshDraft, removeDraft, writeDraft } from '../utils/draftStorage'
 import { useMobileViewport } from '../composables/useMobileViewport'
@@ -25,7 +26,19 @@ const importMode = ref('name')
 const importText = ref('')
 const codeImportCategory = ref('连衣裙')
 const codeImportText = ref('')
-const importStats = reactive({ show: false, newCount: 0, dupCount: 0, failCount: 0, newClothes: [], missingCodes: [], conflictCodes: [] })
+const suitImportText = ref('')
+const isSubmittingSuits = ref(false)
+const importStats = reactive({
+  show: false,
+  newCount: 0,
+  dupCount: 0,
+  failCount: 0,
+  newClothes: [],
+  missingCodes: [],
+  conflictCodes: [],
+  missingSuits: [],
+  emptySuits: []
+})
 
 // 🌟 核心：消消乐视窗逻辑，永远只展示前 3 个
 const lastNotFoundNames = ref([])
@@ -60,10 +73,12 @@ const readImportDraft = (userId = props.userId) => {
 const hasImportDraftContent = () => Boolean(
   importText.value.trim()
   || codeImportText.value.trim()
+  || suitImportText.value.trim()
   || lastNotFoundNames.value.length
   || importStats.show
   || importStats.missingCodes.length
   || importStats.conflictCodes.length
+  || importStats.missingSuits.length
 )
 
 const saveImportDraft = (userId = props.userId) => {
@@ -77,6 +92,7 @@ const saveImportDraft = (userId = props.userId) => {
     importText: importText.value,
     codeImportCategory: codeImportCategory.value,
     codeImportText: codeImportText.value,
+    suitImportText: suitImportText.value,
     lastNotFoundNames: lastNotFoundNames.value,
     importStats: JSON.parse(JSON.stringify(importStats))
   })
@@ -109,10 +125,11 @@ const restoreImportDraft = (userId = props.userId) => {
   const draft = readImportDraft(userId)
   if (!draft) return
   isRestoringDraft = true
-  importMode.value = draft.importMode === 'code' ? 'code' : 'name'
+  importMode.value = ['name', 'code', 'suit'].includes(draft.importMode) ? draft.importMode : 'name'
   importText.value = draft.importText || ''
   codeImportCategory.value = normalizeCodeImportCategory(draft.codeImportCategory || '连衣裙')
   codeImportText.value = draft.codeImportText || ''
+  suitImportText.value = draft.suitImportText || ''
   lastNotFoundNames.value = Array.isArray(draft.lastNotFoundNames) ? draft.lastNotFoundNames : []
   if (draft.importStats) {
     Object.assign(importStats, {
@@ -122,10 +139,12 @@ const restoreImportDraft = (userId = props.userId) => {
       failCount: Number(draft.importStats.failCount) || lastNotFoundNames.value.length,
       newClothes: Array.isArray(draft.importStats.newClothes) ? draft.importStats.newClothes : [],
       missingCodes: Array.isArray(draft.importStats.missingCodes) ? draft.importStats.missingCodes : [],
-      conflictCodes: Array.isArray(draft.importStats.conflictCodes) ? draft.importStats.conflictCodes : []
+      conflictCodes: Array.isArray(draft.importStats.conflictCodes) ? draft.importStats.conflictCodes : [],
+      missingSuits: Array.isArray(draft.importStats.missingSuits) ? draft.importStats.missingSuits : [],
+      emptySuits: Array.isArray(draft.importStats.emptySuits) ? draft.importStats.emptySuits : []
     })
   }
-  draftRestoreNotice.value = '已恢复你在 24 小时内保存的衣柜录入草稿，请确认内容后继续。'
+  draftRestoreNotice.value = '已恢复上次未完成的录入草稿'
   nextTick(() => { isRestoringDraft = false })
 }
 
@@ -148,6 +167,7 @@ watch(
     importText: importText.value,
     codeImportCategory: codeImportCategory.value,
     codeImportText: codeImportText.value,
+    suitImportText: suitImportText.value,
     lastNotFoundNames: lastNotFoundNames.value,
     importStats: { ...importStats }
   }),
@@ -297,6 +317,8 @@ const handleNameImport = async () => {
     importStats.dupCount = dupCount;
     importStats.missingCodes = []
     importStats.conflictCodes = []
+    importStats.missingSuits = []
+    importStats.emptySuits = []
     importStats.failCount = lastNotFoundNames.value.length
     importStats.newClothes = newlyAdded; 
     importStats.show = true; 
@@ -369,6 +391,8 @@ const handleCodeImport = async () => {
     importStats.dupCount = dupCount
     importStats.missingCodes = [...new Map(notFound.map(item => [`${item.category}_${item.game_id}`, item])).values()]
     importStats.conflictCodes = [...new Map(conflicts.map(item => [`${item.category}_${item.game_id}`, item])).values()]
+    importStats.missingSuits = []
+    importStats.emptySuits = []
     importStats.failCount = importStats.missingCodes.length + importStats.conflictCodes.length
     importStats.newClothes = newlyAdded
     importStats.show = true
@@ -376,36 +400,127 @@ const handleCodeImport = async () => {
   })
 }
 
+const handleSuitImport = async () => {
+  const inputNames = parseImportTokens(suitImportText.value).map(n => n.replace(/[《》]/g, '').trim()).filter(Boolean)
+  if (inputNames.length === 0) return alert('请输入套装名称')
+
+  await runImportTask(async () => {
+    const suitPartsMap = new Map()
+    props.wardrobe.forEach(item => {
+      const sName = item.suit_name?.trim()
+      if (!sName) return
+      if (!suitPartsMap.has(sName)) suitPartsMap.set(sName, [])
+      suitPartsMap.get(sName).push(item)
+    })
+
+    const knownSuitNames = new Set([
+      ...suitPartsMap.keys(),
+      ...availableSuits.value.map(s => s?.name?.trim()).filter(Boolean)
+    ])
+
+    const ownedSet = new Set(props.ownedIds)
+    let newCount = 0
+    let dupCount = 0
+    const newlyAdded = []
+    const missingSuits = []
+    const emptySuits = []
+
+    const uniqueInput = [...new Set(inputNames)]
+    uniqueInput.forEach(name => {
+      const parts = suitPartsMap.get(name) || []
+      if (parts.length > 0) {
+        parts.forEach(part => {
+          if (ownedSet.has(part.id)) {
+            dupCount++
+          } else {
+            ownedSet.add(part.id)
+            newCount++
+            newlyAdded.push(part)
+          }
+        })
+      } else if (knownSuitNames.has(name)) {
+        emptySuits.push(name)
+      } else {
+        missingSuits.push(name)
+      }
+    })
+
+    if (newCount > 0) {
+      await saveImportedWardrobe(Array.from(ownedSet))
+    }
+
+    lastNotFoundNames.value = []
+    importStats.newCount = newCount
+    importStats.dupCount = dupCount
+    importStats.missingCodes = []
+    importStats.conflictCodes = []
+    importStats.missingSuits = missingSuits
+    importStats.emptySuits = emptySuits
+    importStats.failCount = missingSuits.length
+    importStats.newClothes = newlyAdded
+    importStats.show = true
+    suitImportText.value = ''
+  })
+}
+
+const submitMissingSuitsToReview = async () => {
+  const targets = [...importStats.missingSuits]
+  if (!targets.length || isSubmittingSuits.value) return
+  if (!props.isLoggedIn) return alert('请先登录后再提交新套装')
+  if (targets.length > 20) return alert('一次最多提交 20 个新套装')
+
+  isSubmittingSuits.value = true
+  try {
+    let autoCount = 0
+    for (const name of targets) {
+      const res = await submitSuitContribution(name, supabase)
+      if (res?.auto_approved) autoCount++
+    }
+    importStats.missingSuits = []
+    importStats.failCount = 0
+    alert(autoCount > 0
+      ? `✅ 已提交 ${targets.length} 个套装，其中 ${autoCount} 个已自动入库！`
+      : `✅ 已提交 ${targets.length} 个新套装至待核对大厅（3 人确认或管理员通过即生效）`)
+  } catch (err) {
+    alert(err?.message || '提交新套装失败，请稍后重试')
+  } finally {
+    isSubmittingSuits.value = false
+  }
+}
+
 const handleImport = () => {
   if (importMode.value === 'code') return handleCodeImport()
+  if (importMode.value === 'suit') return handleSuitImport()
   return handleNameImport()
 }
 </script>
 
 <template>
-  <div class="import-card glass-card p-6 bg-white/80 rounded-2xl shadow-sm border border-slate-100">
-    <div class="mb-4">
-      <h2 class="text-xl font-black text-pink-500 m-0 border-b-2 border-dashed border-pink-100 pb-3">📥 极速录入衣柜</h2>
-    </div>
-
-    <div v-if="draftRestoreNotice" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700">
+  <div class="import-card glass-card p-4 bg-white/90 rounded-2xl shadow-sm border border-slate-100">
+    <div v-if="draftRestoreNotice" class="mb-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">
       {{ draftRestoreNotice }}
     </div>
     
     <div class="flex flex-col gap-3">
-      <div class="mode-switch">
-        <button type="button" :class="{ active: importMode === 'name' }" @click="importMode = 'name'">按名称录入</button>
-        <button type="button" :class="{ active: importMode === 'code' }" @click="importMode = 'code'">按分类短编号录入</button>
+      <div class="mode-switch mode-switch--three" role="tablist" aria-label="录入方式">
+        <button type="button" role="tab" :aria-selected="importMode === 'name'" :class="{ active: importMode === 'name' }" @click="importMode = 'name'">按名称</button>
+        <button type="button" role="tab" :aria-selected="importMode === 'code'" :class="{ active: importMode === 'code' }" @click="importMode = 'code'">按短编号</button>
+        <button type="button" role="tab" :aria-selected="importMode === 'suit'" :class="{ active: importMode === 'suit' }" @click="importMode = 'suit'">按套装</button>
       </div>
 
-      <div v-if="importMode === 'name'" class="flex flex-col gap-3">
-        <textarea v-model="importText" class="textarea textarea-bordered h-32 focus:border-pink-400 font-bold" placeholder="输入衣服名字，用逗号或换行隔开..."></textarea>
+      <div v-if="importMode === 'name'" class="flex flex-col gap-2">
+        <textarea v-model="importText" class="textarea textarea-bordered h-36 focus:border-pink-400 font-bold" placeholder="输入部件名称，逗号或换行隔开…"></textarea>
       </div>
 
-      <div v-else class="flex flex-col gap-3">
+      <div v-else-if="importMode === 'suit'" class="flex flex-col gap-2">
+        <textarea v-model="suitImportText" class="textarea textarea-bordered h-36 focus:border-pink-400 font-bold" placeholder="输入套装名称（如：星之海、韶颜倾城），一键录齐整套部件…"></textarea>
+        <div class="code-import-tip">已收录套装一键入柜，未收录套装可直接提交收录</div>
+      </div>
+
+      <div v-else class="flex flex-col gap-2">
         <div class="code-import-grid">
           <label class="code-import-label">
-            <span>分类部位</span>
+            <span>分类</span>
             <select v-model="codeImportCategory" class="select select-bordered w-full font-black">
               <option v-for="cat in CODE_IMPORT_CATEGORIES" :key="cat" :value="cat">{{ cat }}</option>
             </select>
@@ -414,18 +529,18 @@ const handleImport = () => {
             <span>短编号</span>
             <textarea
               v-model="codeImportText"
-              class="textarea textarea-bordered h-32 focus:border-pink-400 font-bold"
-              placeholder="输入短编号，用逗号、空格或换行隔开，如：0001 0002 0003"
+              class="textarea textarea-bordered h-28 focus:border-pink-400 font-bold"
+              placeholder="逗号、空格或换行隔开，如：0001 0002"
             ></textarea>
           </label>
         </div>
         <div class="code-import-tip">
-          按“{{ codeImportCategory }} + 短编号”匹配并加入衣柜
+          按“{{ codeImportCategory }} + 短编号”匹配入柜
         </div>
       </div>
 
       <button class="btn btn-primary w-full shadow-lg text-white font-black" @click="handleImport" :disabled="isSaving">
-        {{ isSaving ? '同步中...' : '🚀 录入到云端衣柜' }}
+        {{ isSaving ? '同步中...' : (importMode === 'suit' ? '✨ 一键录入套装' : '🚀 录入衣柜') }}
       </button>
     </div>
 
@@ -456,6 +571,27 @@ const handleImport = () => {
             </div>
 
             <MissingItemsQueue v-model="lastNotFoundNames" :availableSuits="availableSuits" :userId="props.userId" />
+
+            <div v-if="importStats.missingSuits.length > 0" class="space-y-2 bg-white border border-pink-100 rounded-xl p-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-black text-xs text-rose-600 m-0">未收录套装（{{ importStats.missingSuits.length }}）</h4>
+                <button
+                  type="button"
+                  class="btn btn-xs btn-primary text-white font-black rounded-full"
+                  :disabled="isSubmittingSuits"
+                  @click="submitMissingSuitsToReview"
+                >
+                  {{ isSubmittingSuits ? '提交中…' : '一键提交收录' }}
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span v-for="sName in importStats.missingSuits" :key="sName" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">《{{ sName }}》</span>
+              </div>
+            </div>
+
+            <div v-if="importStats.emptySuits.length > 0" class="bg-amber-50 border border-amber-100 rounded-xl p-3 text-xs font-bold text-amber-700">
+              已收录但暂无部件：{{ importStats.emptySuits.map(s => `《${s}》`).join('、') }}
+            </div>
 
             <div v-if="importStats.missingCodes.length > 0" class="space-y-2">
               <div class="flex items-center gap-1.5 px-1">
@@ -523,10 +659,13 @@ const handleImport = () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  padding: 5px;
+  padding: 4px;
   background: var(--nk-pink-50, #fff7fa);
   border: 1px solid var(--nk-line, #f3e6ee);
   border-radius: var(--nk-radius-md, 14px);
+}
+.mode-switch--three {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .mode-switch button {
