@@ -48,6 +48,9 @@ test('本地存储不可用时页面切换仍然可用', () => {
 
 test('退出登录或未登录重进时受限页面回退到首页', () => {
   assert.equal(normalizeMainTabForSession('jury', false, false), 'jury')
+  assert.equal(normalizeMainTabForSession('import', false, false), 'import')
+  assert.equal(normalizeMainTabForSession('import', false), DEFAULT_MAIN_TAB)
+  assert.equal(normalizeMainTabForSession('import', true), 'import')
   assert.equal(normalizeMainTabForSession('jury', false), DEFAULT_MAIN_TAB)
   assert.equal(normalizeMainTabForSession('leaderboard', false), DEFAULT_MAIN_TAB)
   assert.equal(normalizeMainTabForSession('corrections', false), DEFAULT_MAIN_TAB)

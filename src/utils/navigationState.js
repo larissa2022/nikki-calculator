@@ -35,7 +35,7 @@ const MAIN_TABS = new Set([
   'donate'
 ])
 
-const AUTH_REQUIRED_TABS = new Set(['leaderboard', 'corrections', 'jury', 'profile'])
+const AUTH_REQUIRED_TABS = new Set(['import', 'leaderboard', 'corrections', 'jury', 'profile'])
 
 export const normalizeMainTab = (tab) => (
   MAIN_TABS.has(tab) ? tab : DEFAULT_MAIN_TAB

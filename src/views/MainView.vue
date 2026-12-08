@@ -63,6 +63,11 @@ const shellMainRef = ref(null)
 const isLockedTab = computed(() => ['calculator', 'wardrobe', 'suits', 'jury', 'profile'].includes(currentTab.value))
 const primaryNav = computed(() => getPrimaryNavKey(currentTab.value))
 const isWardrobeSection = computed(() => primaryNav.value === 'wardrobe')
+const visibleWardrobeSubTabs = computed(() => (
+  props.currentUser
+    ? WARDROBE_SUB_TABS
+    : WARDROBE_SUB_TABS.filter(sub => sub.key !== 'import')
+))
 const isCommunitySubPage = computed(() => COMMUNITY_SUB_TABS.has(currentTab.value))
 const isMeSubPage = computed(() => ME_SUB_TABS.has(currentTab.value))
 
@@ -173,7 +178,7 @@ watch(
     <!-- 二级导航条：提到滚动区外常驻 -->
     <div v-if="isWardrobeSection" class="segmented-bar" role="tablist" aria-label="衣柜子功能">
       <button
-        v-for="sub in WARDROBE_SUB_TABS"
+        v-for="sub in visibleWardrobeSubTabs"
         :key="sub.key"
         type="button"
         role="tab"
@@ -205,7 +210,7 @@ watch(
           :isLoggedIn="Boolean(currentUser)"
           :isAuthInitialized="authInitialized"
           :wardrobeStatus="wardrobeSyncStatus"
-          @open-import="switchTab('import')"
+          @open-import="openCommunityEntry('import', true)"
           @retry-wardrobe="emit('retry-wardrobe')"
         />
       </template>
@@ -221,7 +226,7 @@ watch(
           @save-cloud="emit('save-cloud', $event)"
         />
         <ImportZone
-          v-else-if="currentTab === 'import'"
+          v-else-if="currentTab === 'import' && currentUser"
           :key="currentUser?.id || 'guest'"
           :wardrobe="fullWardrobeData"
           :ownedIds="myWardrobeIds"

@@ -15,6 +15,7 @@ const lastNotFoundNames = defineModel({ type: Array, required: true })
 const props = defineProps({
   availableSuits: { type: Array, required: true },
   prefills: { type: Object, default: () => ({}) },
+  isLoggedIn: { type: Boolean, default: false },
   userId: { type: String, default: '' }
 })
 
@@ -145,8 +146,20 @@ const applyShadowSuit = (name) => {
   suitSearchText.value = `《${cleanName}》`;
 }
 
+// 🌟 新增：点击“去补录”前先校验登录态
+const openContribution = (name) => {
+  if (!props.isLoggedIn) {
+    alert('请先登录后再提交图鉴补录。')
+    return
+  }
+  activeContribution.value = name
+}
+
 // 🌟 替换：带【智能防重】与【自动自愈刷新】的最终提交逻辑
 const submitContribution = async (name) => {
+  if (!props.isLoggedIn) {
+    return alert('请先登录后再提交图鉴补录。')
+  }
   // ==========================================
   // 🛡️ 第一防线：前端格式拦截
   // ==========================================
@@ -242,8 +255,12 @@ const submitContribution = async (name) => {
       // ==========================================
       // 🚀 第四防线：云端提交
       // ==========================================
-      const { error: authErr } = await supabase.auth.getUser();
-      if (authErr) throw new Error('登录校验失败: ' + authErr.message);
+      const { data: authData, error: authErr } = await supabase.auth.getUser();
+      if (authErr || !authData?.user) {
+        const sessionErr = new Error('登录状态已失效，请重新登录后再提交。');
+        sessionErr.code = 'AUTH_SESSION_MISSING';
+        throw sessionErr;
+      }
       
       const calculatedScores = buildClothingScoresFromForm(contribForm.category, contribForm);
 
@@ -311,14 +328,19 @@ const submitContribution = async (name) => {
     submitHint.value = '';
     
     setTimeout(() => {
-      // 既然刷新能解决，如果检测到超时或认证失败（僵尸状态），直接提示刷新！
-      if (err.message.includes('超时') || err.message.includes('校验失败')) {
+      const errMsg = String(err?.message || '');
+      const isAuthError = err?.code === 'AUTH_SESSION_MISSING'
+        || errMsg.includes('登录状态已失效')
+        || errMsg.includes('Auth session missing');
+      if (isAuthError) {
+        alert('⚠️ 登录状态已失效，请重新登录后再提交。\n\n你填写的内容已自动保存在本地草稿中。');
+      } else if (errMsg.includes('超时')) {
         const needRefresh = confirm('⚠️ 网络连接可能已休眠，提交没有完成。\n\n你填写的内容已自动保存在本地草稿中。建议刷新页面后重新提交。\n\n是否立即刷新？');
         if (needRefresh) {
           window.location.reload(); // 帮玩家一键刷新网页
         }
       } else {
-        alert('❌ 提交失败: ' + err.message);
+        alert('❌ 提交失败: ' + (errMsg || '网络异常，请稍后重试'));
       }
     }, 50);
 
@@ -344,7 +366,7 @@ const submitContribution = async (name) => {
           <button
             type="button"
             class="btn btn-xs btn-secondary rounded-full shrink-0 font-black"
-            @click="activeContribution = name"
+            @click="openContribution(name)"
           >
             去补录
           </button>
