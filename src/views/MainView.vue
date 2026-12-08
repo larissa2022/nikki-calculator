@@ -239,6 +239,7 @@ watch(
           @update:ownedIds="emit('update:ownedIds', $event)"
           @save-cloud="emit('save-cloud', $event)"
           @refresh-catalog="emit('refresh-catalog', $event)"
+          @open-correction="openCommunityEntry('corrections', true)"
         />
       </template>
 

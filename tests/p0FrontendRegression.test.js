@@ -5,12 +5,21 @@ import { resolve } from 'node:path'
 
 const read = (relPath) => readFileSync(resolve(relPath), 'utf8')
 
-test('P0-2 回归：SuitGallery 不再引用未定义 error 且使用 Set 计算已拥有部件', () => {
+test('P3 回归：合体图鉴已移除图像识别、支持套装与部件合体且使用 Set 计算已拥有', () => {
   const src = read('src/components/SuitGallery.vue')
   assert.equal(src.includes('if (error) throw error'), false)
-  assert.equal(src.includes('const ownedSet = new Set(props.ownedIds)'), true)
-  assert.equal(src.includes('reader.onerror'), true)
-  assert.equal(src.includes('img.onerror'), true)
+  assert.equal(src.includes('recognizeImage'), false)
+  assert.equal(src.includes('FileReader'), false)
+  assert.equal(src.includes('new Set(props.ownedIds)'), true)
+  assert.equal(src.includes("galleryMode = 'parts'"), true)
+  assert.equal(src.includes('formatScoresForDisplay'), true)
+})
+
+test('P3 回归：录入衣柜已合并按名称/按短编号/按套装录入', () => {
+  const src = read('src/components/ImportZone.vue')
+  assert.equal(src.includes("importMode = 'suit'"), true)
+  assert.equal(src.includes('handleSuitImport'), true)
+  assert.equal(src.includes('submitSuitContribution'), true)
 })
 
 test('P0-2 回归：ClothesEntryForm 不再在模板内直接调用 setTimeout', () => {

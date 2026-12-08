@@ -11,7 +11,7 @@ export const PRIMARY_NAV_ITEMS = [
 export const WARDROBE_SUB_TABS = [
   { key: 'wardrobe', label: '我的衣柜' },
   { key: 'import', label: '录入衣柜' },
-  { key: 'suits', label: '套装图鉴' }
+  { key: 'suits', label: '图鉴' }
 ]
 
 export const COMMUNITY_SUB_TABS = new Set(['jury', 'corrections', 'leaderboard', 'contributors', 'suggestions'])
