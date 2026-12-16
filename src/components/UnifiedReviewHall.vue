@@ -1158,12 +1158,12 @@ onMounted(() => {
 .sheet-mask {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 1150;
   background: rgba(15, 23, 42, 0.52);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 12px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
 .sheet-panel {
