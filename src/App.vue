@@ -7,6 +7,7 @@ import { supabase } from './api/supabase'
 import AuthModal from './components/AuthModal.vue'
 import MainView from './views/MainView.vue'
 import AdminView from './views/AdminView.vue'
+import ReleaseMaintenanceNotice from './components/ReleaseMaintenanceNotice.vue'
 
 // 🌟 1. 核心修复：在这里把 userProfile 提取出来
 const { currentUser, userProfile, isAdmin, userQuota, initAuth, fetchProfile } = useAuth()
@@ -56,6 +57,7 @@ const handleProfileUpdated = (updatedProfile) => {
 </script>
 
 <template>
+  <ReleaseMaintenanceNotice />
   <div class="root-wrapper">
     <AuthModal v-if="isAuthModalOpen" @close="isAuthModalOpen = false" />
     
