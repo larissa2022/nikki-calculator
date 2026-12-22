@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
@@ -12,6 +12,9 @@ import {
 } from '../src/utils/navigationState.js'
 
 const donationSupportText = readFileSync(new URL('../src/components/DonationSupport.vue', import.meta.url), 'utf8')
+const momoWidgetText = readFileSync(new URL('../src/components/MomoDonateWidget.vue', import.meta.url), 'utf8')
+const mainViewText = readFileSync(new URL('../src/views/MainView.vue', import.meta.url), 'utf8')
+const decisionsText = readFileSync(new URL('../docs/ai/DECISIONS.md', import.meta.url), 'utf8')
 
 const createStorage = (initialValue = null) => {
   let value = initialValue
@@ -89,4 +92,29 @@ test('打赏页使用裁切二维码且不提供 GitHub 跳转', () => {
   assert.match(donationSupportText, /\/donation\/alipay-qr\.png/u)
   assert.doesNotMatch(donationSupportText, /GitHub Issues|github\.com\/.*\/issues/iu)
   assert.doesNotMatch(donationSupportText, /付款异常如何处理|网站不接收支付回调/u)
+})
+
+test('边缘小猫打赏挂件与统一精简投喂文案回归检查', () => {
+  const unifiedCopy = '项目将继续免费开放 · 用爱发电制作不易，有余力的话欢迎投喂支持喵 ♥'
+  assert.equal(existsSync(new URL('../public/donation/kitten-edge-wave.webp', import.meta.url)), true)
+  assert.equal(existsSync(new URL('../public/donation/kitten-popup-fish.webp', import.meta.url)), true)
+
+  assert.match(momoWidgetText, /<Teleport to="body">/u)
+  assert.match(momoWidgetText, /z-index:\s*1200;/u)
+  assert.match(momoWidgetText, /\/donation\/kitten-edge-wave\.webp/u)
+  assert.match(momoWidgetText, /\/donation\/kitten-popup-fish\.webp/u)
+  assert.match(momoWidgetText, /喂口五花肉喵~/u)
+  assert.match(momoWidgetText, /localStorage/u)
+
+  assert.match(mainViewText, /<MomoDonateWidget :hidden="currentTab === 'donate'" \/>/u)
+  assert.match(mainViewText, /用爱发电 · 随心支持/u)
+  assert.doesNotMatch(mainViewText, /支持服务器与维护/u)
+
+  assert.equal(momoWidgetText.includes(unifiedCopy), true)
+  assert.equal(donationSupportText.includes(unifiedCopy), true)
+  assert.equal(decisionsText.includes(unifiedCopy), true)
+
+  for (const text of [momoWidgetText, donationSupportText]) {
+    assert.doesNotMatch(text, /服务器、域名、存储/u)
+  }
 })

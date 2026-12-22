@@ -14,8 +14,8 @@ const channels = [
     <header>
       <p>VOLUNTARY SUPPORT</p>
       <h2 id="donation-title">打赏支持</h2>
-      <strong>项目将继续免费使用，打赏完全自愿。</strong>
-      <span>打赏资金主要用于服务器、域名、存储和日常维护。</span>
+      <strong>项目将继续免费开放 · 用爱发电制作不易，有余力的话欢迎投喂支持喵 ♥</strong>
+      <span>打赏完全自愿，不与任何积分或功能权限挂钩。</span>
     </header>
 
     <div class="channel-switch" role="tablist" aria-label="打赏方式">

@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import AuthBar from '../components/AuthBar.vue'
 import Calculator from '../components/Calculator.vue'
 import HomepageMonthlyThanks from '../components/HomepageMonthlyThanks.vue'
+import MomoDonateWidget from '../components/MomoDonateWidget.vue'
 import {
   COMMUNITY_SUB_TABS,
   ME_SUB_TABS,
@@ -392,7 +393,7 @@ watch(
               <span class="hub-card__icon" aria-hidden="true">💖</span>
               <span class="hub-card__body">
                 <strong>自愿打赏</strong>
-                <small>支持服务器与维护</small>
+                <small>用爱发电 · 随心支持</small>
               </span>
               <span class="hub-card__arrow" aria-hidden="true">›</span>
             </button>
@@ -442,6 +443,8 @@ watch(
         <span class="mobile-nav-label">{{ item.label }}</span>
       </button>
     </nav>
+
+    <MomoDonateWidget :hidden="currentTab === 'donate'" />
   </div>
 </template>
 
