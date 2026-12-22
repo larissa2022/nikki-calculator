@@ -444,7 +444,7 @@ watch(
       </button>
     </nav>
 
-    <MomoDonateWidget :hidden="currentTab === 'donate'" />
+    <MomoDonateWidget :hidden="currentTab === 'donate'" :avoid-bottom-dock="currentTab === 'jury'" />
   </div>
 </template>
 

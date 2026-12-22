@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
-  hidden: { type: Boolean, default: false }
+  hidden: { type: Boolean, default: false },
+  avoidBottomDock: { type: Boolean, default: false }
 })
 
 const STORAGE_BOTTOM_KEY = 'nikki-calculator:momo-widget-bottom'
@@ -35,14 +36,22 @@ const writeStorage = (key, value) => {
   }
 }
 
+const getViewportMetrics = () => {
+  if (typeof window === 'undefined') {
+    return { width: 1024, height: 800 }
+  }
+  return { width: window.innerWidth, height: window.innerHeight }
+}
+
 const clampBottomOffset = (rawValue) => {
   const numeric = Number(rawValue)
   const base = Number.isFinite(numeric) ? numeric : DEFAULT_BOTTOM_OFFSET
-  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800
-  const maxBottom = Math.max(MIN_BOTTOM_OFFSET, viewportHeight - TOP_VIEWPORT_GUARD)
+  const { height } = getViewportMetrics()
+  const maxBottom = Math.max(MIN_BOTTOM_OFFSET, height - TOP_VIEWPORT_GUARD)
   return Math.min(maxBottom, Math.max(MIN_BOTTOM_OFFSET, Math.round(base)))
 }
 
+const viewportWidth = ref(getViewportMetrics().width)
 const bottomOffset = ref(clampBottomOffset(readStorage(STORAGE_BOTTOM_KEY) ?? DEFAULT_BOTTOM_OFFSET))
 const isCollapsed = ref(readStorage(STORAGE_COLLAPSED_KEY) === '1')
 const isDragging = ref(false)
@@ -51,8 +60,11 @@ const showIntroBubble = ref(false)
 const showDrawer = ref(false)
 const activeChannel = ref('wechat')
 const edgeImageFailed = ref(false)
+const curledImageFailed = ref(false)
 const popupImageFailed = ref(false)
 const imageFailures = reactive({ wechat: false, alipay: false })
+
+const isMobileViewport = computed(() => viewportWidth.value <= 767)
 
 const currentChannel = computed(() => (
   CHANNELS.find(channel => channel.key === activeChannel.value) || CHANNELS[0]
@@ -66,9 +78,20 @@ const bubbleVisible = computed(() => (
   && (showIntroBubble.value || isHovering.value)
 ))
 
-const widgetStyle = computed(() => ({
-  bottom: `calc(${bottomOffset.value}px + env(safe-area-inset-bottom, 0px))`
-}))
+const widgetStyle = computed(() => {
+  if (isCollapsed.value) {
+    if (!isMobileViewport.value) {
+      return { bottom: '14px' }
+    }
+    const cornerBottom = props.avoidBottomDock ? 132 : 68
+    return {
+      bottom: `calc(${cornerBottom}px + env(safe-area-inset-bottom, 0px))`
+    }
+  }
+  return {
+    bottom: `calc(${bottomOffset.value}px + env(safe-area-inset-bottom, 0px))`
+  }
+})
 
 let introDelayTimer = null
 let introHideTimer = null
@@ -145,6 +168,7 @@ const handlePointerUp = (event) => {
 }
 
 const handlePointerDown = (event) => {
+  if (isCollapsed.value) return
   if (event.button && event.button !== 0) return
   dragState.active = true
   dragState.pointerId = event.pointerId
@@ -188,6 +212,7 @@ const handleKittenClick = () => {
 }
 
 const handleWindowResize = () => {
+  viewportWidth.value = getViewportMetrics().width
   bottomOffset.value = clampBottomOffset(bottomOffset.value)
 }
 
@@ -211,6 +236,7 @@ watch(
 )
 
 onMounted(() => {
+  viewportWidth.value = getViewportMetrics().width
   bottomOffset.value = clampBottomOffset(bottomOffset.value)
   window.addEventListener('resize', handleWindowResize)
   window.addEventListener('keydown', handleWindowKeydown)
@@ -253,8 +279,8 @@ onBeforeUnmount(() => {
         v-if="!isCollapsed && !isDragging"
         type="button"
         class="momo-collapse-btn"
-        aria-label="向右收起小猫挂件"
-        title="收起到侧边"
+        aria-label="收起为角落小猫团子"
+        title="收起到角落"
         @pointerdown.stop
         @click.stop="collapseWidget"
       >
@@ -264,24 +290,39 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="momo-kitten-btn"
-        :aria-label="isCollapsed ? '展开樱花小猫打赏挂件' : '打开自愿投喂弹窗（可上下拖动调整位置）'"
-        :title="isCollapsed ? '点击展开小猫' : '点击投喂，上下拖动调整位置'"
+        :aria-label="isCollapsed ? '唤醒打盹的小猫团子' : '打开自愿投喂弹窗（可上下拖动调整位置）'"
+        :title="isCollapsed ? '点击唤醒小猫' : '点击投喂，上下拖动调整位置'"
         @pointerdown="handlePointerDown"
         @click="handleKittenClick"
       >
-        <span class="momo-kitten-float">
-          <img
-            v-if="!edgeImageFailed"
-            src="/donation/kitten-edge-wave.webp"
-            alt="挥爪打招呼的樱花水墨小猫"
-            class="momo-kitten-img"
-            width="192"
-            height="320"
-            draggable="false"
-            @error="edgeImageFailed = true"
-          />
-          <span v-else class="momo-kitten-fallback" aria-hidden="true">🐱</span>
-        </span>
+        <Transition name="momo-pose" mode="out-in">
+          <span v-if="isCollapsed" key="curled" class="momo-curled-sleep">
+            <img
+              v-if="!curledImageFailed"
+              src="/donation/kitten-curled-ball.webp"
+              alt="懒洋洋团成一团打盹的樱花小猫团子"
+              class="momo-curled-img"
+              width="240"
+              height="187"
+              draggable="false"
+              @error="curledImageFailed = true"
+            />
+            <span v-else class="momo-curled-fallback" aria-hidden="true">🐱</span>
+          </span>
+          <span v-else key="wave" class="momo-kitten-float">
+            <img
+              v-if="!edgeImageFailed"
+              src="/donation/kitten-edge-wave.webp"
+              alt="挥爪打招呼的樱花水墨小猫"
+              class="momo-kitten-img"
+              width="192"
+              height="320"
+              draggable="false"
+              @error="edgeImageFailed = true"
+            />
+            <span v-else class="momo-kitten-fallback" aria-hidden="true">🐱</span>
+          </span>
+        </Transition>
       </button>
     </div>
 
@@ -369,7 +410,7 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   user-select: none;
   -webkit-user-select: none;
-  transition: transform 0.28s var(--nk-ease, cubic-bezier(0.22, 0.8, 0.3, 1)), opacity 0.22s ease;
+  transition: bottom 0.25s var(--nk-ease, cubic-bezier(0.22, 0.8, 0.3, 1)), right 0.25s ease, opacity 0.22s ease;
 }
 
 .momo-widget.is-dragging {
@@ -377,19 +418,18 @@ onBeforeUnmount(() => {
 }
 
 .momo-widget.is-collapsed {
-  transform: translateX(calc(100% - 22px));
-  opacity: 0.9;
+  right: 14px;
+  opacity: 0.94;
 }
 
 .momo-widget.is-collapsed:hover {
-  transform: translateX(calc(100% - 30px));
   opacity: 1;
 }
 
 .momo-bubble {
   position: absolute;
   right: calc(100% + 6px);
-  top: 14px;
+  top: 10px;
   padding: 7px 12px;
   border: 1.5px solid var(--nk-pink-200, #fbd5e5);
   border-radius: 16px 16px 4px 16px;
@@ -452,6 +492,10 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
 }
 
+.momo-widget.is-collapsed .momo-kitten-btn {
+  touch-action: manipulation;
+}
+
 .momo-widget.is-dragging .momo-kitten-btn {
   cursor: grabbing;
 }
@@ -462,34 +506,75 @@ onBeforeUnmount(() => {
   transform-origin: right bottom;
 }
 
-.momo-widget.is-dragging .momo-kitten-float,
-.momo-widget.is-collapsed .momo-kitten-float {
+.momo-curled-sleep {
+  display: block;
+  animation: momoSnooze 4.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.momo-widget.is-dragging .momo-kitten-float {
   animation: none;
 }
 
 .momo-kitten-img {
   display: block;
-  width: 72px;
+  width: 66px;
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 6px 12px rgba(219, 39, 119, 0.16));
 }
 
+.momo-curled-img {
+  display: block;
+  width: 48px;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(219, 39, 119, 0.16));
+}
+
 .momo-kitten-fallback {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 999px 0 0 999px;
   background: #fff;
   border: 1.5px solid var(--nk-pink-200, #fbd5e5);
   border-right: 0;
-  font-size: 26px;
+  font-size: 24px;
+}
+
+.momo-curled-fallback {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid var(--nk-pink-200, #fbd5e5);
+  font-size: 20px;
+  box-shadow: 0 4px 10px rgba(219, 39, 119, 0.14);
 }
 
 @keyframes momoBreath {
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-4px) scale(1.018); }
+}
+
+@keyframes momoSnooze {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.03, 0.97); }
+}
+
+.momo-pose-enter-active,
+.momo-pose-leave-active {
+  transition: opacity 0.2s ease, transform 0.22s var(--nk-ease, cubic-bezier(0.22, 0.8, 0.3, 1));
+}
+
+.momo-pose-enter-from,
+.momo-pose-leave-to {
+  opacity: 0;
+  transform: scale(0.76);
 }
 
 /* 投喂抽屉（底部上拉 / PC 居中弹窗） */
@@ -720,8 +805,16 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 767px) {
+  .momo-widget.is-collapsed {
+    right: 6px;
+  }
+
   .momo-kitten-img {
-    width: 64px;
+    width: 56px;
+  }
+
+  .momo-curled-img {
+    width: 42px;
   }
 
   .momo-drawer-mask {
@@ -743,7 +836,8 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .momo-kitten-float {
+  .momo-kitten-float,
+  .momo-curled-sleep {
     animation: none;
   }
 }
