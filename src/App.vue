@@ -11,7 +11,7 @@ import ReleaseMaintenanceNotice from './components/ReleaseMaintenanceNotice.vue'
 
 // 🌟 1. 核心修复：在这里把 userProfile 提取出来
 const { currentUser, userProfile, isAdmin, userQuota, initAuth, fetchProfile } = useAuth()
-const { fullWardrobeData, myWardrobeIds, stagesData, isLoading, loadingDebugMessage, loadData, syncWardrobeFromCloud, saveWardrobeToCloud } = useWardrobe()
+const { fullWardrobeData, myWardrobeIds, stagesData, isLoading, loadingDebugMessage, loadingProgress, loadError, loadData, syncWardrobeFromCloud, saveWardrobeToCloud, FORCE_REFRESH_MIN_INTERVAL_MS } = useWardrobe()
 
 const currentMode = ref('main') 
 const isAuthModalOpen = ref(false)
@@ -41,8 +41,9 @@ const handleSaveCloud = async (payload = {}) => {
   }
 }
 
-const handleRefreshCatalog = async () => {
-  await loadData({ force: true })
+const handleRefreshCatalog = async (options = {}) => {
+  const minIntervalMs = options?.immediate ? 0 : FORCE_REFRESH_MIN_INTERVAL_MS
+  await loadData({ force: true, minIntervalMs })
   if (currentUser.value) {
     await syncWardrobeFromCloud(currentUser.value.id)
   }
@@ -78,6 +79,8 @@ const handleProfileUpdated = (updatedProfile) => {
       :stagesData="stagesData"
       :isLoading="isLoading"
       :loadingDebugMessage="loadingDebugMessage"
+      :loadingProgress="loadingProgress"
+      :loadError="loadError"
       @open-login="isAuthModalOpen = true"
       @go-admin="currentMode = 'admin'"
       @update:ownedIds="myWardrobeIds = $event"
