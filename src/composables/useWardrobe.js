@@ -289,7 +289,7 @@ export function useWardrobe() {
           loadedPages: 0,
           totalPages: knownClothesCount ? Math.ceil(knownClothesCount / SUPABASE_PAGE_SIZE) : 0,
           percent: 5,
-          message: '正在连接云端图鉴...'
+          message: '正在加载...'
         })
       }
 
@@ -302,18 +302,19 @@ export function useWardrobe() {
         onProgress: ({ loadedPages, totalPages, percent }) => {
           if (background) return
           if (totalPages > 0) {
+            const safePercent = Math.max(5, percent ?? 0)
             updateLoadingProgress({
               loadedPages,
               totalPages,
-              percent: Math.max(5, percent ?? 0),
-              message: `正在高速同步图鉴 ${loadedPages}/${totalPages}（${Math.max(5, percent ?? 0)}%）...`
+              percent: safePercent,
+              message: `正在加载 ${safePercent}%...`
             })
           } else {
             updateLoadingProgress({
               loadedPages,
               totalPages: 0,
               percent: Math.min(95, 10 + loadedPages * 2),
-              message: `正在高速同步图鉴（已完成 ${loadedPages} 个分片）...`
+              message: '正在加载...'
             })
           }
         },
@@ -354,7 +355,7 @@ export function useWardrobe() {
           loadedPages: loadingProgress.value.totalPages || 1,
           totalPages: loadingProgress.value.totalPages || 1,
           percent: 100,
-          message: '图鉴同步完成'
+          message: '加载完成'
         })
       }
 
@@ -404,7 +405,7 @@ export function useWardrobe() {
 
     isLoading.value = true
     loadError.value = ''
-    updateLoadingProgress({ loadedPages: 0, totalPages: 0, percent: 5, message: '正在检查本地缓存...' })
+    updateLoadingProgress({ loadedPages: 0, totalPages: 0, percent: 5, message: '正在加载...' })
     setLoadingDebug('开始加载图鉴')
     try {
       setLoadingDebug('并行查询 clothes count 与本地缓存')

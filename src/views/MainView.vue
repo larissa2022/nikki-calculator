@@ -170,7 +170,7 @@ watch(
     </div>
 
     <div v-if="isLoading" class="loading-state" role="status">
-      <strong>⏳ {{ loadingProgress?.message || '图鉴正在高速同步，页面仍可正常切换' }}</strong>
+      <strong>⏳ {{ loadingProgress?.message || '正在加载...' }}</strong>
       <div class="loading-progress-track" role="progressbar" :aria-valuenow="loadingProgress?.percent || 0" aria-valuemin="0" aria-valuemax="100">
         <div class="loading-progress-fill" :style="{ width: `${Math.max(4, Math.min(100, loadingProgress?.percent || 0))}%` }"></div>
       </div>
