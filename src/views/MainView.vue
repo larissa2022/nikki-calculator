@@ -16,7 +16,15 @@ const props = defineProps({
   myWardrobeIds: Array, 
   stagesData: Array, 
   isLoading: Boolean,
-  loadingDebugMessage: String
+  loadingDebugMessage: String,
+  loadingProgress: {
+    type: Object,
+    default: () => ({ loadedPages: 0, totalPages: 0, percent: 0, message: '' })
+  },
+  loadError: {
+    type: String,
+    default: ''
+  }
 })
 
 const emit = defineEmits(['open-login', 'go-admin', 'update:ownedIds', 'save-cloud', 'refresh-profile', 'profile-updated', 'refresh-catalog'])
@@ -50,7 +58,19 @@ const switchTab = (tab) => {
 
     <div v-if="isLoading" class="loading-state">
       <h2>⏳ 奇迹载入中...</h2>
+      <div class="loading-progress-track" role="progressbar" :aria-valuenow="loadingProgress?.percent || 0" aria-valuemin="0" aria-valuemax="100">
+        <div class="loading-progress-fill" :style="{ width: `${Math.max(4, Math.min(100, loadingProgress?.percent || 0))}%` }"></div>
+      </div>
+      <p class="loading-progress-text">{{ loadingProgress?.message || '正在同步云端图鉴，首次加载后会自动缓存至本地...' }}</p>
       <p v-if="loadingDebugMessage" class="debug-loading-message">诊断：{{ loadingDebugMessage }}</p>
+    </div>
+
+    <div v-else-if="loadError && (!fullWardrobeData || fullWardrobeData.length === 0)" class="load-error-state" role="alert">
+      <h3>⚠️ 图鉴加载未完成</h3>
+      <p class="load-error-text">{{ loadError }}</p>
+      <button type="button" class="retry-load-btn" @click="emit('refresh-catalog', { immediate: true })">
+        🔄 重新加载图鉴
+      </button>
     </div>
     
     <main v-else>
@@ -79,7 +99,14 @@ h1 { color: #f472b6; font-size: 24px; margin-bottom: 20px; font-weight: 900; let
 .tabs button:hover:not(.active) { background: #fdf2f8; transform: translateY(-1px); }
 .admin-tab-btn { background: #f3e8ff !important; border-color: #d8b4fe !important; color: #9333ea !important; }
 .admin-tab-btn.active { background: linear-gradient(135deg, #a855f7 0%, #7c3aed 100%) !important; color: white !important; }
-.loading-state { text-align: center; padding: 50px 0; color: #f472b6; }
+.loading-state { text-align: center; padding: 40px 16px; color: #f472b6; }
+.loading-progress-track { width: 100%; max-width: 320px; height: 10px; margin: 14px auto 10px; background: #fce7f3; border-radius: 999px; overflow: hidden; }
+.loading-progress-fill { height: 100%; background: linear-gradient(90deg, #f472b6 0%, #a855f7 100%); border-radius: 999px; transition: width 0.25s ease; }
+.loading-progress-text { margin: 0 auto; max-width: 380px; color: #9d174d; font-size: 13px; font-weight: 600; line-height: 1.6; }
+.load-error-state { text-align: center; padding: 36px 20px; background: #fff1f2; border: 1.5px solid #fecdd3; border-radius: 18px; color: #9f1239; }
+.load-error-state h3 { margin: 0 0 10px; font-size: 17px; }
+.load-error-text { margin: 0 auto 16px; max-width: 420px; font-size: 13px; line-height: 1.6; color: #881337; word-break: break-word; }
+.retry-load-btn { background: linear-gradient(135deg, #f472b6 0%, #d946ef 100%); color: #fff; border: none; border-radius: 999px; padding: 10px 22px; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(219, 39, 119, 0.25); }
 .debug-loading-message { margin: 12px auto 0; max-width: 420px; color: #64748b; font-size: 13px; line-height: 1.7; word-break: break-word; }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
 </style>
