@@ -1,10 +1,13 @@
 import { ref, computed } from 'vue'
 import { supabase } from '../api/supabase'
 import { createLatestIdentityRequestGuard } from '../utils/latestIdentityRequest'
+import { CLOTHES_CATALOG_SELECT, fetchRowsConcurrently } from '../utils/catalogPagination'
 
 const SUPABASE_PAGE_SIZE = 1000
-const SUPABASE_PAGE_TIMEOUT_MS = 8000
+const SUPABASE_PAGE_CONCURRENCY = 6
+const SUPABASE_PAGE_TIMEOUT_MS = 15000
 const SUPABASE_PAGE_RETRY_LIMIT = 2
+const SUPABASE_RETRY_BACKOFF_MS = 400
 const INDEXED_DB_TIMEOUT_MS = 3000
 const CLOTHES_COUNT_TIMEOUT_MS = 5000
 const CATALOG_CACHE_TTL_MS = 15 * 60 * 1000 // 15 分钟自动后台校验更新，避免就地纠错/关卡修改永不刷新
@@ -39,12 +42,16 @@ const withPageTimeout = (promise, label) => new Promise((resolve, reject) => {
   )
 })
 
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
 const fetchPageWithRetry = async (queryFactory, { table, from, onRetry }) => {
   let retryCount = 0
 
   while (true) {
     try {
-      return await withPageTimeout(queryFactory(), `${table} offset ${from}`)
+      const result = await withPageTimeout(queryFactory(), `${table} offset ${from}`)
+      if (result?.error) throw result.error
+      return result
     } catch (err) {
       if (retryCount >= SUPABASE_PAGE_RETRY_LIMIT) {
         if (onRetry) onRetry(retryCount, SUPABASE_PAGE_RETRY_LIMIT, err, true)
@@ -53,44 +60,40 @@ const fetchPageWithRetry = async (queryFactory, { table, from, onRetry }) => {
 
       retryCount += 1
       if (onRetry) onRetry(retryCount, SUPABASE_PAGE_RETRY_LIMIT, err)
+      await sleep(SUPABASE_RETRY_BACKOFF_MS * retryCount)
     }
   }
 }
 
 const fetchAllRows = async (table, selectColumns, applyQuery = query => query, callbacks = {}) => {
-  const rows = []
-  let from = 0
+  return fetchRowsConcurrently({
+    pageSize: SUPABASE_PAGE_SIZE,
+    concurrency: callbacks.concurrency || SUPABASE_PAGE_CONCURRENCY,
+    totalCount: callbacks.totalCount ?? null,
+    onProgress: callbacks.onProgress,
+    fetchPage: async (from, to) => {
+      const queryFactory = () => {
+        let query = supabase
+          .from(table)
+          .select(selectColumns)
+          .range(from, to)
 
-  while (true) {
-    const to = from + SUPABASE_PAGE_SIZE - 1
-    const queryFactory = () => {
-      let query = supabase
-        .from(table)
-        .select(selectColumns)
-        .range(from, to)
-
-      return applyQuery(query)
-    }
-
-    if (callbacks.onPageStart) callbacks.onPageStart(from)
-    const { data, error } = await fetchPageWithRetry(queryFactory, {
-      table,
-      from,
-      onRetry: (retryCount, retryLimit, err, failed = false) => {
-        if (failed && callbacks.onPageFailure) callbacks.onPageFailure(from, err)
-        else if (callbacks.onPageRetry) callbacks.onPageRetry(from, retryCount, retryLimit, err)
+        return applyQuery(query)
       }
-    })
-    if (error) throw error
 
-    const page = data || []
-    rows.push(...page)
+      if (callbacks.onPageStart) callbacks.onPageStart(from)
+      const { data } = await fetchPageWithRetry(queryFactory, {
+        table,
+        from,
+        onRetry: (retryCount, retryLimit, err, failed = false) => {
+          if (failed && callbacks.onPageFailure) callbacks.onPageFailure(from, err)
+          else if (callbacks.onPageRetry) callbacks.onPageRetry(from, retryCount, retryLimit, err)
+        }
+      })
 
-    if (page.length < SUPABASE_PAGE_SIZE) break
-    from += SUPABASE_PAGE_SIZE
-  }
-
-  return rows
+      return data || []
+    }
+  })
 }
 
 const fetchClothesCountWithFallback = async () => {
@@ -252,6 +255,8 @@ const wardrobeSyncError = ref('')
 const stagesData = ref([])
 const isLoading = ref(false)
 const loadingDebugMessage = ref('')
+const loadingProgress = ref({ loadedPages: 0, totalPages: 0, percent: 0, message: '' })
+const loadError = ref('')
 const isSaving = ref(false) // 防抖与防并发写的全局锁
 const wardrobeRequestGuard = createLatestIdentityRequestGuard()
 const myWardrobeSet = computed(() => new Set(myWardrobeIds.value))
@@ -265,14 +270,52 @@ export function useWardrobe() {
     if (debugEnabled) loadingDebugMessage.value = message || ''
   }
 
-  const refreshCatalogFromCloud = async ({ background = false } = {}) => {
+  const updateLoadingProgress = ({ loadedPages = 0, totalPages = 0, percent = null, message = '' }) => {
+    loadingProgress.value = {
+      loadedPages,
+      totalPages,
+      percent: percent ?? 0,
+      message
+    }
+  }
+
+  const refreshCatalogFromCloud = async ({ background = false, knownClothesCount = null } = {}) => {
     if (catalogRefreshPromise) return catalogRefreshPromise
 
     catalogRefreshPromise = (async () => {
-      if (!background) setLoadingDebug('下载 clothes 数据')
-      const clothesPromise = fetchAllRows('clothes', '*, suits(name)', query => query.order('id'), {
+      if (!background) {
+        setLoadingDebug('并发下载 clothes 数据')
+        updateLoadingProgress({
+          loadedPages: 0,
+          totalPages: knownClothesCount ? Math.ceil(knownClothesCount / SUPABASE_PAGE_SIZE) : 0,
+          percent: 5,
+          message: '正在连接云端图鉴...'
+        })
+      }
+
+      const clothesPromise = fetchAllRows('clothes', CLOTHES_CATALOG_SELECT, query => query.order('id'), {
+        totalCount: knownClothesCount,
+        concurrency: SUPABASE_PAGE_CONCURRENCY,
         onPageStart: offset => {
-          setLoadingDebug(`正在下载 clothes：offset ${offset}`)
+          setLoadingDebug(`正在并发下载 clothes：offset ${offset}`)
+        },
+        onProgress: ({ loadedPages, totalPages, percent }) => {
+          if (background) return
+          if (totalPages > 0) {
+            updateLoadingProgress({
+              loadedPages,
+              totalPages,
+              percent: Math.max(5, percent ?? 0),
+              message: `正在高速同步图鉴 ${loadedPages}/${totalPages}（${Math.max(5, percent ?? 0)}%）...`
+            })
+          } else {
+            updateLoadingProgress({
+              loadedPages,
+              totalPages: 0,
+              percent: Math.min(95, 10 + loadedPages * 2),
+              message: `正在高速同步图鉴（已完成 ${loadedPages} 个分片）...`
+            })
+          }
         },
         onPageRetry: (offset, retryCount, retryLimit) => {
           setLoadingDebug(`clothes offset ${offset} 超时，重试 ${retryCount}/${retryLimit}`)
@@ -281,8 +324,10 @@ export function useWardrobe() {
           setLoadingDebug(`clothes offset ${offset} 下载失败`)
         }
       })
+
       if (!background) setLoadingDebug('下载 stages 数据')
       const stagesPromise = fetchAllRows('stages', '*', query => query.order('id'), {
+        concurrency: 2,
         onPageStart: offset => {
           setLoadingDebug(`正在下载 stages：offset ${offset}`)
         },
@@ -293,6 +338,7 @@ export function useWardrobe() {
           setLoadingDebug(`stages offset ${offset} 下载失败`)
         }
       })
+
       const [clothesRows, stageRows] = await Promise.all([clothesPromise, stagesPromise])
 
       fullWardrobeData.value = clothesRows.map(item => ({
@@ -301,16 +347,27 @@ export function useWardrobe() {
       }))
       stagesData.value = stageRows
       lastCatalogFetchedAt = Date.now()
+      loadError.value = ''
 
-      setLoadingDebug('写入 clothes 本地缓存')
-      await saveToLocal('fullClothesData_v2', fullWardrobeData.value)
-      setLoadingDebug('写入 stages 本地缓存')
-      await saveToLocal('stagesData', stagesData.value)
-      await saveToLocal('catalogCacheMeta_v3', {
-        savedAt: lastCatalogFetchedAt,
-        clothesCount: fullWardrobeData.value.length,
-        stagesCount: stagesData.value.length
-      })
+      if (!background) {
+        updateLoadingProgress({
+          loadedPages: loadingProgress.value.totalPages || 1,
+          totalPages: loadingProgress.value.totalPages || 1,
+          percent: 100,
+          message: '图鉴同步完成'
+        })
+      }
+
+      setLoadingDebug('写入本地缓存')
+      void Promise.all([
+        saveToLocal('fullClothesData_v2', fullWardrobeData.value),
+        saveToLocal('stagesData', stagesData.value),
+        saveToLocal('catalogCacheMeta_v3', {
+          savedAt: lastCatalogFetchedAt,
+          clothesCount: fullWardrobeData.value.length,
+          stagesCount: stagesData.value.length
+        })
+      ])
     })()
 
     try {
@@ -320,7 +377,7 @@ export function useWardrobe() {
     }
   }
 
-  // 1. 初始化加载图鉴 (含智能缓存比对 + TTL 自动后台刷新)
+  // 1. 初始化加载图鉴 (含智能缓存比对 + TTL 自动后台刷新 + 并发分页加速)
   const loadData = async ({ force = false, minIntervalMs = 0 } = {}) => {
     if (
       force
@@ -331,11 +388,33 @@ export function useWardrobe() {
       return
     }
 
+    // 已有内存数据时，强制刷新改为后台静默刷新，不阻塞当前页面操作
+    const hasMemoryData = fullWardrobeData.value.length > 0 && stagesData.value.length > 0
+    if (force && hasMemoryData) {
+      setLoadingDebug('已有图鉴数据，后台静默刷新')
+      const { count: cloudCount } = await fetchClothesCountWithFallback()
+      void refreshCatalogFromCloud({ background: true, knownClothesCount: cloudCount })
+        .then(() => setLoadingDebug('后台刷新图鉴完成'))
+        .catch(err => {
+          console.warn('后台刷新图鉴失败:', err)
+          setLoadingDebug(`后台刷新图鉴失败：${err?.message || String(err)}`)
+        })
+      return
+    }
+
     isLoading.value = true
+    loadError.value = ''
+    updateLoadingProgress({ loadedPages: 0, totalPages: 0, percent: 5, message: '正在检查本地缓存...' })
     setLoadingDebug('开始加载图鉴')
     try {
-      setLoadingDebug('查询 clothes count')
-      const { count: cloudCount, error: countError, timedOut: countTimedOut } = await fetchClothesCountWithFallback()
+      setLoadingDebug('并行查询 clothes count 与本地缓存')
+      const [countResult, localClothes, localStages, cacheMeta] = await Promise.all([
+        fetchClothesCountWithFallback(),
+        getFromLocal('fullClothesData_v2'),
+        getFromLocal('stagesData'),
+        getFromLocal('catalogCacheMeta_v3')
+      ])
+      const { count: cloudCount, error: countError, timedOut: countTimedOut } = countResult
 
       if (countTimedOut) {
         setLoadingDebug('clothes count 超时，跳过缓存校验')
@@ -344,12 +423,8 @@ export function useWardrobe() {
         setLoadingDebug('clothes count 失败，跳过缓存校验')
       }
 
-      setLoadingDebug('读取本地 clothes 缓存')
-      const localClothes = await getFromLocal('fullClothesData_v2')
-      setLoadingDebug('读取本地 stages 缓存')
-      const localStages = await getFromLocal('stagesData')
-      const cacheMeta = await getFromLocal('catalogCacheMeta_v3')
-      const hasLocalCache = Array.isArray(localClothes) && localClothes.length > 0 && Array.isArray(localStages)
+      const hasLocalCache = Array.isArray(localClothes) && localClothes.length > 0
+        && Array.isArray(localStages) && localStages.length > 0
       const isCacheExpired = !cacheMeta?.savedAt || (Date.now() - Number(cacheMeta.savedAt) >= CATALOG_CACHE_TTL_MS)
       const shouldRefreshCache = cloudCount === null
         || cloudCount === undefined
@@ -366,23 +441,29 @@ export function useWardrobe() {
 
         if (shouldRefreshCache) {
           setLoadingDebug('使用本地缓存，后台刷新图鉴')
-          void refreshCatalogFromCloud({ background: true })
+          void refreshCatalogFromCloud({ background: true, knownClothesCount: cloudCount })
             .then(() => setLoadingDebug('后台刷新图鉴完成'))
             .catch(err => {
               console.warn('后台刷新图鉴失败:', err)
               setLoadingDebug(`后台刷新图鉴失败：${err?.message || String(err)}`)
             })
+        } else if (!lastCatalogFetchedAt) {
+          lastCatalogFetchedAt = Date.now()
         }
 
         isLoading.value = false
         return
       } else {
-        await refreshCatalogFromCloud({ background: false })
+        await refreshCatalogFromCloud({ background: false, knownClothesCount: cloudCount })
       }
       setLoadingDebug('加载完成')
     } catch (err) {
       console.error("加载图鉴失败:", err)
-      setLoadingDebug(`加载失败：${err?.message || String(err)}`)
+      const errMsg = err?.message || String(err)
+      setLoadingDebug(`加载失败：${errMsg}`)
+      if (fullWardrobeData.value.length === 0) {
+        loadError.value = `图鉴数据加载失败（${errMsg}），请检查网络后点击重试。`
+      }
     } finally {
       isLoading.value = false
     }
@@ -507,6 +588,8 @@ export function useWardrobe() {
     stagesData,
     isLoading,
     loadingDebugMessage,
+    loadingProgress,
+    loadError,
     isSaving,
     myWardrobeSet,
     loadData,
