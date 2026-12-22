@@ -11,7 +11,7 @@ const AdminView = defineAsyncComponent(() => import('./views/AdminView.vue'))
 const LowRiskAdminView = defineAsyncComponent(() => import('./views/LowRiskAdminView.vue'))
 
 const { currentUser, userProfile, adminCapabilities, isAdmin, isAuthInitialized, initAuth, fetchProfile } = useAuth()
-const { fullWardrobeData, myWardrobeIds, wardrobeSyncStatus, stagesData, isLoading, loadingDebugMessage, loadData, syncWardrobeFromCloud, resetWardrobeSession, saveWardrobeToCloud, FORCE_REFRESH_MIN_INTERVAL_MS } = useWardrobe()
+const { fullWardrobeData, myWardrobeIds, wardrobeSyncStatus, stagesData, isLoading, loadingDebugMessage, loadingProgress, loadError, loadData, syncWardrobeFromCloud, resetWardrobeSession, saveWardrobeToCloud, FORCE_REFRESH_MIN_INTERVAL_MS } = useWardrobe()
 
 const currentMode = ref('main')
 const isAuthModalOpen = ref(false)
@@ -98,6 +98,8 @@ const handleProfileUpdated = (updatedProfile) => {
       :stagesData="stagesData"
       :isLoading="isLoading"
       :loadingDebugMessage="loadingDebugMessage"
+      :loadingProgress="loadingProgress"
+      :loadError="loadError"
       :cloudSaveNotice="cloudSaveNotice"
       @open-login="isAuthModalOpen = true"
       @go-admin="currentMode = 'admin'"

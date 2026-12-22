@@ -39,6 +39,14 @@ const props = defineProps({
   stagesData: Array,
   isLoading: Boolean,
   loadingDebugMessage: String,
+  loadingProgress: {
+    type: Object,
+    default: () => ({ loadedPages: 0, totalPages: 0, percent: 0, message: '' })
+  },
+  loadError: {
+    type: String,
+    default: ''
+  },
   cloudSaveNotice: Object
 })
 
@@ -162,8 +170,22 @@ watch(
     </div>
 
     <div v-if="isLoading" class="loading-state" role="status">
-      <strong>⏳ 图鉴正在后台更新，页面仍可正常切换</strong>
+      <strong>⏳ {{ loadingProgress?.message || '正在加载...' }}</strong>
+      <div class="loading-progress-track" role="progressbar" :aria-valuenow="loadingProgress?.percent || 0" aria-valuemin="0" aria-valuemax="100">
+        <div class="loading-progress-fill" :style="{ width: `${Math.max(4, Math.min(100, loadingProgress?.percent || 0))}%` }"></div>
+      </div>
       <p v-if="loadingDebugMessage" class="debug-loading-message">诊断：{{ loadingDebugMessage }}</p>
+    </div>
+
+    <div
+      v-else-if="loadError && (!fullWardrobeData || fullWardrobeData.length === 0)"
+      class="load-error-banner"
+      role="alert"
+    >
+      <span>⚠️ {{ loadError }}</span>
+      <button type="button" class="retry-load-btn" @click="emit('refresh-catalog', { immediate: true })">
+        🔄 重新加载
+      </button>
     </div>
 
     <div
@@ -516,6 +538,10 @@ watch(
 .cloud-save-notice--success { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
 .cloud-save-notice--error { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
 .debug-loading-message { margin: 8px auto 0; max-width: 420px; color: var(--nk-text-muted); font-size: 12px; word-break: break-word; }
+.loading-progress-track { width: 100%; max-width: 280px; height: 7px; margin: 8px auto 0; background: #fce7f3; border-radius: 999px; overflow: hidden; }
+.loading-progress-fill { height: 100%; background: var(--nk-gradient); border-radius: 999px; transition: width 0.25s ease; }
+.load-error-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #fecdd3; border-radius: 12px; background: #fff1f2; color: #9f1239; font-size: 12.5px; font-weight: 700; }
+.retry-load-btn { flex-shrink: 0; border: 0; padding: 6px 14px; border-radius: 999px; background: var(--nk-gradient); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
 
 /* 衣柜内 3 段分段切换器 */
 .segmented-bar {
