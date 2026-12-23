@@ -95,7 +95,9 @@ const outfitResult = computed(() => {
     calculatorState: calculatorState.value
   })
 
-  return calculateBestOutfit(availableClothes, themeWeights)
+  return calculateBestOutfit(availableClothes, themeWeights, {
+    themeName: currentStage.name
+  })
 })
 
 const baseOutfitItems = computed(() => outfitResult.value.items.filter(item => !item.isAcc))
