@@ -1,69 +1,86 @@
-# Nikki Calculator AI 执行入口
+# Nikki Calculator Codex 执行入口
 
-本文件是仓库中唯一的 AI / Codex 自动启动入口。其他 Markdown 文档不会仅因存在于仓库中而自动生效，必须由本文件或用户任务明确路由读取。
+本文件是仓库中唯一自动生效的 Codex 入口。项目采用 Codex 单人开发模式：负责人给出业务目标和边界，Codex 负责调查、实现、验证、GitHub 交付和 development 收口。
 
 ## 1. 固定约定
 
-- 使用北京时间（UTC+8）记录时间。
-- 使用中文 commit 信息和中文回传。
-- GitHub 是远程事实源；未 push 的内容不算已发布。
+- 使用北京时间（UTC+8）记录时间，使用中文 commit 信息和中文回传。
+- 本地工作区是开发过程的当前事实；GitHub 是已共享、已推送和已合并状态的远程事实。未 push 的内容不算已发布，但不要求在开发中反复 push。
 - `main` 对应 production，`develop` 对应 development / preview。
-- 默认从 `develop` 创建窄范围的 `docs/*`、`feature/*`、`fix/*` 或 `codex/*` 分支，并以 `develop` 为 PR 目标。
-- 不自动 merge PR，不直接操作 `main`、production、Supabase、Vercel、env 或 migration。
+- 默认从最新 `develop` 创建一个窄范围 `codex/*`、`feature/*`、`fix/*` 或 `docs/*` 分支；一个业务结果默认只使用一个 PR。
+- 普通任务在本地连续完成，最终验证后集中 commit、push 和创建 PR。不要为了同步过程状态单独提交或推送。
+- 负责人负责产品取舍、用户可见功能的最终业务验收、production 和破坏性操作；Codex 负责已确认目标内的技术实现与相称验证。
 
-## 2. 任务启动与读取路由
+## 2. 最小读取路由
 
-开始任务时先分类：`read-only`、`docs`、`business`、`database`、`config`、`release`。
-
-所有任务先读取：
+所有任务只读取：
 
 - 本文件。
 - 用户明确指定的文件。
 - 当前任务直接相关的代码或文档。
 
-按任务条件补读：
+按任务补读：
 
-| 条件 | 必须补读 |
+| 条件 | 补读内容 |
 | --- | --- |
-| 用户说“继续”“下一步”或询问当前进度 | `docs/ai/CURRENT_TASK.md` |
-| 任何文件修改、commit、push 或 PR 创建 | `docs/ai/RULES.md`，以及 `docs/ai/WORKFLOWS.md` 中对应任务章节 |
-| 产品规则、用户行为或技术口径变化 | `docs/ai/DECISIONS.md`；按需读取 `docs/requirements/**`、`docs/planning/**` |
-| 缺陷修复 | `docs/planning/缺陷文档.md` 和相关代码；涉及产品语义时追加 `DECISIONS.md` |
-| `main`、production、release、hotfix | `docs/governance/BRANCH_ENVIRONMENT_POLICY.md` |
-| database、Supabase、SQL、RPC、RLS、migration | `docs/database/环境信息.md`、`docs/database/数据库开发安全方案.md`、`docs/database/数据库变更记录.md`；按需读取 `schema.md` |
-| 文档职责冲突或文档收口 | `docs/README.md` |
-| 复盘、Pattern Candidate、Rule Candidate 或未采纳方案复查 | `docs/ai/LESSONS.md` |
+| 用户说“继续”“下一步”或询问项目进度 | 当前分支、工作区和开放 PR；均无进行中工作时再读取可选的本地任务指针 |
+| 需要修改文件或发布到 GitHub | `docs/ai/RULES.md` 和 `docs/ai/WORKFLOWS.md` 的对应章节 |
+| 改变产品规则、用户行为或技术口径 | `docs/ai/DECISIONS.md`，再按需读取相关需求或规划章节 |
+| 修复缺陷 | 缺陷索引中的目标条目和相关代码；涉及产品语义时追加 `DECISIONS.md` |
+| database、Supabase、SQL、RPC、RLS 或 migration | `docs/database/环境信息.md`、数据库安全方案的相关章节、数据库变更索引中的目标条目和目标 migration |
+| `main`、production、release 或 hotfix | `docs/governance/BRANCH_ENVIRONMENT_POLICY.md` |
+| 修改治理规则或复盘流程 | `docs/ai/LESSONS.md` 的相关条目和 `docs/README.md` |
 
-不要因为旧对话、历史报告、历史计划或文件存在而自动扩大读取和执行范围。`docs/archive/**` 仅用于历史审计，不参与当前任务路由。
+不要全文读取无关历史、归档、变更记录或长规划。记录型文档先查索引，只打开命中的目标章节；`docs/archive/**` 不参与当前任务执行。
 
-## 3. 启动回执
+## 3. 启动与连续执行
 
-任何修改开始前，必须先输出一次紧凑启动回执：
+普通修改开始前，用一条简短回执说明：业务目标、允许范围、验证方式和停止点。database、production、权限、数据删除或规则修改再补充目标环境与 rollback。回执不需要等待重复确认。
 
-```text
-当前分支：
-任务类型：
-自动入口：AGENTS.md
-本任务额外读取：文件 + 原因
-允许修改：
-禁止事项：
-验收：
-停止点：
-```
+用户说“实现”“修改”“修复”“继续执行”等明确动作时，默认授权同一目标内连续完成：
 
-只读任务不需要单独等待确认，但最终回传仍应说明实际读取范围。已获任务级授权的批次不得逐命令重复询问；范围变化、命令失败、环境变化或触发停止点时必须暂停。
+1. 一次本地与远端基线确认。
+2. 创建或复用一个任务分支。
+3. 连续完成代码和文档修改，开发中只运行针对性测试。
+4. 在最终边界运行一次完整的相称验证。
+5. 集中 commit、push、创建或更新一个目标 PR。
+6. 包含页面、交互、文案或用户可观察业务行为的功能，使用目标 PR 最新提交对应的 Preview / development 验收入口等待负责人业务验收；反馈继续更新同一 PR，只重验受影响流程。
+7. 最新提交的 PR 检查通过后，用户可见功能还必须已经通过对应版本的业务验收，才可合并并回读；非用户可见的普通 `develop` PR 可在检查通过后直接合并。用户明确要求停在合并前时除外。
+8. 合并后清理已经证明进入 `develop` 的任务分支和本任务创建的临时文件，再关闭任务。
 
-## 4. 强制边界摘要
+不要在分支创建、单文件修改、测试、commit、push 或 PR 创建之间逐步询问。不要在同一远端状态未变化时重复审计或轮询。
 
-- 用户本人是最终决策者。
-- docs、business、database、config、release 不在同一 PR 混合，除非用户明确授权。
-- `main`、production、database、Supabase、Vercel、migration、env、PR merge、历史改写、分支删除、修改 `RULES.md`，必须单独确认目标、影响、验证和 rollback。
-- `gh pr merge` 永远需要用户再次明确确认。
-- 不提交 `tmp/**`、`.env*`、`supabase/.temp/**`、token、验证码、授权链接、keyring 信息或 production 写库脚本。
-- 发现实际范围超出任务单、出现规则冲突或会改变未确认的用户行为时，立即停止。
+以下情况必须暂停：
 
-完整强规则见 `docs/ai/RULES.md`，具体执行步骤见 `docs/ai/WORKFLOWS.md`。
+- 出现未确认的产品语义或互斥业务选择。
+- 文件范围、目标分支、数据库环境或 migration 集合发生变化。
+- 验证失败且修复会扩大范围，或 rollback 不明确。
+- 用户可见功能的最新目标版本尚未完成业务验收。
+- 即将操作 `main`、production、真实数据删除 / 回填、env / 凭据、历史改写，或删除未合并 / 状态不明确的分支。
+- 工具返回不确定结果且只读回查仍无法确定实际状态。
 
-## 5. 回传格式
+数据库采用三级授权：只读与回滚式验证无需确认；固定 development 项目的无业务数据 migration 和专用验收数据准备使用项目级常驻授权；production、破坏性数据、真实账号 / 凭据和环境绑定仍单独确认。授权只向负责人说明环境、目的、影响、不影响项和 rollback；project ref、文件名与哈希由 Codex 自动核对并留档，不要求负责人复制技术字符串。
 
-只回传：完成内容、修改文件、验证结果、风险、rollback、尚未确认、建议下一步。不要粘贴无关日志、完整大 JSON、SQL 全量结果或重复历史背景；默认最多提供 10 条异常样本。
+## 4. 效率原则
+
+- GitHub 只在任务开始刷新一次、最终交付一次、远端写入结果不确定时回读一次；不把远端当作开发过程日志。
+- Supabase 工作区已链接到正确 development project 时直接复用，并在实际远端操作前运行固定 project-ref 检查；不要重复 link。
+- 同一变更只做一次最终全量验证。编码阶段运行受影响测试，文档变更不触发无关构建或浏览器回归。
+- 可选的 `docs/ai/CURRENT_TASK.md` 只保存在本机，用于记录负责人指定的当前目标和唯一下一步；不得加入 Git。
+- 数据库变更记录、需求和技术文档只在对应权威事实真正变化时于最终收口批次更新一次。
+- 一个独立目标完成后结束任务；新的业务目标使用新任务，避免长期对话反复携带完整历史。
+- 需要人工验收时，Codex 在交付前直接准备 development 测试数据，并按统一模板生成 Git 忽略的本地验收清单；每个账号使用一个“一次登录”测试模块，账号和简单密码直接写在该模块内，不设置账号密码总表。
+
+## 5. 安全边界
+
+- 完整强规则以 `docs/ai/RULES.md` 为准，执行步骤以 `docs/ai/WORKFLOWS.md` 为准。
+- 不提交 `tmp/**`、`.env*`、`supabase/.temp/**`、token、验证码、授权链接、keyring 信息、真实用户隐私数据或 production 写库脚本。
+- 测试账号可出现在本地验收包；测试密码只能写入 Git 忽略的本地验收包，不得进入仓库、PR 或聊天回传。
+- database migration 先在 development 验证；已应用 migration 只能用新的 patch migration 修正。
+- `main`、production、破坏性数据操作、env / 凭据、历史改写、未合并分支删除和修改 `RULES.md` 必须针对本次目标明确授权。已合并到 `develop` 且无开放 PR、非当前 / worktree 的标准任务分支可按收尾流程清理。
+
+## 6. 回传
+
+最终回传只说明：业务结果、验证结论、当前阶段、唯一下一步，以及真正需要负责人决定的事项。默认隐藏命令流水和重复技术证据；数据库、权限、production、异常和 rollback 信息按需说明。
+
+项目任务完成后直接回传结果和唯一下一步，不强制附加任务看板。需要跨任务保留负责人优先级时，更新本机任务指针，不 commit、不 push。

@@ -1,8 +1,9 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { supabase, logErrorToCloud } from '../api/supabase'
-import { calculateItemScores } from '../composables/useScoreEngine'
 import { ATTRIBUTE_PAIRS, createClothesEntryFormState, normalizeClothingTags } from '../utils/gameConstants'
+import { buildClothingScoresFromForm } from '../utils/clothingScores'
+import { createScopedDraftKey, readFreshDraft, removeDraft, writeDraft } from '../utils/draftStorage'
 import ClothesEntryForm from './ClothesEntryForm.vue'
 
 
@@ -13,7 +14,9 @@ const lastNotFoundNames = defineModel({ type: Array, required: true })
 // 🌟 把它赋值给 props 变量
 const props = defineProps({
   availableSuits: { type: Array, required: true },
-  prefills: { type: Object, default: () => ({}) }
+  prefills: { type: Object, default: () => ({}) },
+  isLoggedIn: { type: Boolean, default: false },
+  userId: { type: String, default: '' }
 })
 
 // 2. 100% 移入原版本所需的独立表单状态
@@ -22,10 +25,13 @@ const activeContribution = ref(null)
 const isSubmittingContrib = ref(false)
 const suitSearchText = ref('')
 const submitHint = ref('')
-const DRAFT_PREFIX = 'nikki.missingItemDraft.v1:'
+const DRAFT_PREFIX = 'nikki.missingItemDraft.v2:'
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000
+const DRAFT_SAVE_DELAY_MS = 300
 const SUBMIT_TIMEOUT_MS = 12000
 const SLOW_REQUEST_HINT_MS = 5000
+let draftSaveTimer = null
+let isRestoringDraft = false
 
 const createContributionFormState = (name = '') => {
   const prefill = props.prefills[name] || null
@@ -38,44 +44,40 @@ const createContributionFormState = (name = '') => {
 
 const contribForm = reactive(createContributionFormState())
 
-const getDraftKey = (name) => `${DRAFT_PREFIX}${encodeURIComponent(name || '')}`
+const getDraftKey = (name, userId = props.userId) => createScopedDraftKey(DRAFT_PREFIX, userId, name)
 
-const readContributionDraft = (name) => {
-  try {
-    const raw = localStorage.getItem(getDraftKey(name))
-    if (!raw) return null
-    const draft = JSON.parse(raw)
-    if (!draft?.updatedAt || Date.now() - draft.updatedAt > DRAFT_TTL_MS) {
-      localStorage.removeItem(getDraftKey(name))
-      return null
-    }
-    return draft
-  } catch (err) {
-    console.warn('读取缺失项草稿失败:', err)
-    return null
-  }
+const readContributionDraft = (name, userId = props.userId) => {
+  return readFreshDraft(localStorage, getDraftKey(name, userId), DRAFT_TTL_MS)
 }
 
-const saveContributionDraft = (name) => {
+const saveContributionDraft = (name, userId = props.userId) => {
   if (!name) return
-  try {
-    localStorage.setItem(getDraftKey(name), JSON.stringify({
-      form: JSON.parse(JSON.stringify(contribForm)),
-      suitSearchText: suitSearchText.value,
-      updatedAt: Date.now()
-    }))
-  } catch (err) {
-    console.warn('保存缺失项草稿失败:', err)
-  }
+  writeDraft(localStorage, getDraftKey(name, userId), {
+    form: JSON.parse(JSON.stringify(contribForm)),
+    suitSearchText: suitSearchText.value
+  })
 }
 
-const clearContributionDraft = (name) => {
-  if (!name) return
-  try {
-    localStorage.removeItem(getDraftKey(name))
-  } catch (err) {
-    console.warn('清理缺失项草稿失败:', err)
+const flushContributionDraft = (name = activeContribution.value, userId = props.userId) => {
+  if (draftSaveTimer) {
+    clearTimeout(draftSaveTimer)
+    draftSaveTimer = null
   }
+  if (name) saveContributionDraft(name, userId)
+}
+
+const scheduleContributionDraftSave = (name, userId = props.userId) => {
+  if (isRestoringDraft) return
+  if (draftSaveTimer) clearTimeout(draftSaveTimer)
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = null
+    saveContributionDraft(name, userId)
+  }, DRAFT_SAVE_DELAY_MS)
+}
+
+const clearContributionDraft = (name, userId = props.userId) => {
+  if (!name) return
+  removeDraft(localStorage, getDraftKey(name, userId))
 }
 
 const withTimeout = (promise, timeoutMs = SUBMIT_TIMEOUT_MS) => Promise.race([
@@ -85,14 +87,23 @@ const withTimeout = (promise, timeoutMs = SUBMIT_TIMEOUT_MS) => Promise.race([
   })
 ])
 
-watch(activeContribution, (newVal) => {
+const restoreContributionDraft = (name, userId = props.userId) => {
+  isRestoringDraft = true
+  submitHint.value = ''
   suitSearchText.value = ''
-  Object.assign(contribForm, createContributionFormState(newVal || ''))
-  const draft = readContributionDraft(newVal)
+  Object.assign(contribForm, createContributionFormState(name || ''))
+  const draft = readContributionDraft(name, userId)
   if (draft?.form) {
     Object.assign(contribForm, draft.form)
     suitSearchText.value = draft.suitSearchText || ''
+    submitHint.value = '已恢复你在 24 小时内保存的补录草稿，请确认内容后再提交。'
   }
+  nextTick(() => { isRestoringDraft = false })
+}
+
+watch(activeContribution, (newVal, oldVal) => {
+  if (oldVal && lastNotFoundNames.value.includes(oldVal)) flushContributionDraft(oldVal)
+  restoreContributionDraft(newVal)
 })
 
 watch(
@@ -102,16 +113,29 @@ watch(
     form: { ...contribForm }
   }),
   (draft) => {
-    if (draft.active) saveContributionDraft(draft.active)
+    if (draft.active) scheduleContributionDraftSave(draft.active)
   },
   { deep: true }
 )
 
 watch(lastNotFoundNames, (names) => {
   if (activeContribution.value && !names.includes(activeContribution.value)) {
+    if (draftSaveTimer) {
+      clearTimeout(draftSaveTimer)
+      draftSaveTimer = null
+    }
     clearContributionDraft(activeContribution.value)
     activeContribution.value = null
   }
+})
+
+const handleBeforeUnload = () => flushContributionDraft()
+
+onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload))
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+  flushContributionDraft()
 })
 
 // 🌟 新增：玩家点击“一键申请并应用”时的逻辑
@@ -122,8 +146,20 @@ const applyShadowSuit = (name) => {
   suitSearchText.value = `《${cleanName}》`;
 }
 
+// 🌟 新增：点击“去补录”前先校验登录态
+const openContribution = (name) => {
+  if (!props.isLoggedIn) {
+    alert('请先登录后再提交图鉴补录。')
+    return
+  }
+  activeContribution.value = name
+}
+
 // 🌟 替换：带【智能防重】与【自动自愈刷新】的最终提交逻辑
 const submitContribution = async (name) => {
+  if (!props.isLoggedIn) {
+    return alert('请先登录后再提交图鉴补录。')
+  }
   // ==========================================
   // 🛡️ 第一防线：前端格式拦截
   // ==========================================
@@ -135,7 +171,11 @@ const submitContribution = async (name) => {
   if (!itemName) missingFields.push('服装名称')
   if (!String(contribForm.category || '').trim()) missingFields.push('分类部位')
   if (!contribForm.stars) missingFields.push('星级')
-  if (!contribForm.suit_id && !typedSuitName && contribForm.suit_status !== 'none') {
+  if (
+    !contribForm.suit_id
+    && !typedSuitName
+    && !['none', 'pending_review'].includes(contribForm.suit_status)
+  ) {
     missingFields.push('套装状态')
   }
   ATTRIBUTE_PAIRS.forEach((pair, index) => {
@@ -215,17 +255,14 @@ const submitContribution = async (name) => {
       // ==========================================
       // 🚀 第四防线：云端提交
       // ==========================================
-      const { error: authErr } = await supabase.auth.getUser();
-      if (authErr) throw new Error('登录校验失败: ' + authErr.message);
+      const { data: authData, error: authErr } = await supabase.auth.getUser();
+      if (authErr || !authData?.user) {
+        const sessionErr = new Error('登录状态已失效，请重新登录后再提交。');
+        sessionErr.code = 'AUTH_SESSION_MISSING';
+        throw sessionErr;
+      }
       
-      const pairs = [
-        { attr: contribForm.pair1, grade: contribForm.grade1 },
-        { attr: contribForm.pair2, grade: contribForm.grade2 },
-        { attr: contribForm.pair3, grade: contribForm.grade3 },
-        { attr: contribForm.pair4, grade: contribForm.grade4 },
-        { attr: contribForm.pair5, grade: contribForm.grade5 }
-      ];
-      const calculatedScores = calculateItemScores(contribForm.category, pairs);
+      const calculatedScores = buildClothingScoresFromForm(contribForm.category, contribForm);
 
       // ... 准备 payload ... (保留原有的 payload 定义)
       // ... 前面生成 payload 的代码保持不变 ...
@@ -237,6 +274,7 @@ const submitContribution = async (name) => {
         scores: calculatedScores,
         suit_id: contribForm.suit_id || null,
         temp_suit_name: contribForm.suit_id ? null : (typedSuitName || null),
+        needs_suit_review: contribForm.suit_status === 'pending_review',
         tags: normalizeClothingTags(contribForm.tags) || null
       };
 
@@ -248,7 +286,8 @@ const submitContribution = async (name) => {
         p_scores: payload.scores,
         p_suit_id: payload.suit_id,
         p_temp_suit_name: payload.temp_suit_name,
-        p_tags: payload.tags
+        p_tags: payload.tags,
+        p_needs_suit_review: payload.needs_suit_review
       })
 
       if (submitErr) throw new Error(submitErr.message)
@@ -270,6 +309,10 @@ const submitContribution = async (name) => {
     submitHint.value = '';
     setTimeout(() => {
       alert(`🎉 提交成功！`);
+      if (draftSaveTimer) {
+        clearTimeout(draftSaveTimer)
+        draftSaveTimer = null
+      }
       clearContributionDraft(name);
       lastNotFoundNames.value = lastNotFoundNames.value.filter(n => n !== name);
       activeContribution.value = null;
@@ -285,14 +328,19 @@ const submitContribution = async (name) => {
     submitHint.value = '';
     
     setTimeout(() => {
-      // 既然刷新能解决，如果检测到超时或认证失败（僵尸状态），直接提示刷新！
-      if (err.message.includes('超时') || err.message.includes('校验失败')) {
+      const errMsg = String(err?.message || '');
+      const isAuthError = err?.code === 'AUTH_SESSION_MISSING'
+        || errMsg.includes('登录状态已失效')
+        || errMsg.includes('Auth session missing');
+      if (isAuthError) {
+        alert('⚠️ 登录状态已失效，请重新登录后再提交。\n\n你填写的内容已自动保存在本地草稿中。');
+      } else if (errMsg.includes('超时')) {
         const needRefresh = confirm('⚠️ 网络连接可能已休眠，提交没有完成。\n\n你填写的内容已自动保存在本地草稿中。建议刷新页面后重新提交。\n\n是否立即刷新？');
         if (needRefresh) {
           window.location.reload(); // 帮玩家一键刷新网页
         }
       } else {
-        alert('❌ 提交失败: ' + err.message);
+        alert('❌ 提交失败: ' + (errMsg || '网络异常，请稍后重试'));
       }
     }, 50);
 
@@ -305,54 +353,68 @@ const submitContribution = async (name) => {
 }
 </script>
 <template>
-  <div v-if="lastNotFoundNames.length > 0" class="space-y-3">
-    <div class="flex items-center gap-2 px-1">
+  <div v-if="lastNotFoundNames.length > 0" class="space-y-2">
+    <div class="flex items-center gap-1.5 px-1">
       <span class="text-rose-500">⚠️</span>
-      <h4 class="font-black text-sm text-slate-700 m-0">图鉴缺失项 (建议补录)</h4>
+      <h4 class="font-black text-xs text-slate-700 m-0">图鉴缺失项（点右侧补录）</h4>
     </div>
 
-    <div class="space-y-3 pr-2">
-      <div v-for="name in displayNotFoundNames" :key="name" class="bg-white border-2 border-slate-100 rounded-2xl p-4 shadow-sm">
+    <div class="space-y-2">
+      <div v-for="name in displayNotFoundNames" :key="name" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 shadow-sm">
         <div class="flex justify-between items-center gap-3">
-          <span class="font-black text-slate-700 truncate">{{ name }}</span>
+          <span class="font-black text-sm text-slate-700 truncate">{{ name }}</span>
           <button
             type="button"
-            class="btn btn-xs btn-outline btn-secondary rounded-full shrink-0"
-            @click="activeContribution = (activeContribution === name ? null : name)"
+            class="btn btn-xs btn-secondary rounded-full shrink-0 font-black"
+            @click="openContribution(name)"
           >
-            {{ activeContribution === name ? '收起' : '完善资料' }}
+            去补录
           </button>
         </div>
-
-        <Transition name="slide">
-          <div v-if="activeContribution === name" class="mt-4 pt-4 border-t border-dashed">
-            <ClothesEntryForm
-              :key="activeContribution"
-              :form="contribForm"
-              v-model:suitSearchText="suitSearchText"
-          :availableSuits="props.availableSuits"
-          :isSubmitting="isSubmittingContrib"
-          submitText="🚀 提交图鉴申请"
-          submitLoadingText="正在提交申请..."
-          suitNotFoundText="一键申请并应用"
-              :showGameIdWarning="true"
-              @submit="submitContribution(name)"
-              @create-suit="applyShadowSuit"
-            >
-              <template #admin-tips>
-                <div v-if="submitHint" class="submit-hint">
-                  {{ submitHint }}
-                </div>
-              </template>
-            </ClothesEntryForm>
-          </div>
-        </Transition>
       </div>
 
-      <div v-if="lastNotFoundNames.length > 3" class="text-center py-2 text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-        还有 {{ lastNotFoundNames.length - 3 }} 件缺失服装正在排队
+      <div v-if="lastNotFoundNames.length > 3" class="text-center py-1.5 text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        还有 {{ lastNotFoundNames.length - 3 }} 件缺失项
       </div>
     </div>
+
+    <!-- 全屏单屏两步补录抽屉（彻底避免在结果报告页内长滑动） -->
+    <Teleport to="body">
+      <div
+        v-if="activeContribution"
+        class="fixed inset-0 h-[100dvh] z-[1200] bg-white flex flex-col overflow-hidden"
+      >
+        <div class="px-4 py-3 border-b flex items-center justify-between shrink-0 bg-white">
+          <button type="button" class="btn btn-xs btn-ghost font-bold text-slate-600" @click="activeContribution = null">← 返回</button>
+          <h4 class="font-black text-sm text-slate-800 m-0 truncate max-w-[60%]">补录：{{ activeContribution }}</h4>
+          <span class="w-12" aria-hidden="true"></span>
+        </div>
+
+        <div class="flex-1 min-h-0 p-3 overflow-hidden">
+          <ClothesEntryForm
+            :key="activeContribution"
+            :form="contribForm"
+            v-model:suitSearchText="suitSearchText"
+            :availableSuits="props.availableSuits"
+            :isSubmitting="isSubmittingContrib"
+            :stepMode="true"
+            :showRuleNote="false"
+            submitText="🚀 提交补录申请"
+            submitLoadingText="提交中..."
+            suitNotFoundText="申请新套装"
+            :showGameIdWarning="true"
+            @submit="submitContribution(activeContribution)"
+            @create-suit="applyShadowSuit"
+          >
+            <template #admin-tips>
+              <div v-if="submitHint" class="submit-hint">
+                {{ submitHint }}
+              </div>
+            </template>
+          </ClothesEntryForm>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 <style scoped>
@@ -407,10 +469,6 @@ const submitContribution = async (name) => {
 .form-row {
   display: grid;
   gap: 12px;
-}
-
-.form-row.three-cols {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .form-group {
@@ -565,13 +623,4 @@ const submitContribution = async (name) => {
   line-height: 1.5;
 }
 
-/* =========================================
-   3. 移动端响应式修正
-   ========================================= */
-@media (max-width: 768px) {
-  .form-row.three-cols {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-}
 </style>

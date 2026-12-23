@@ -43,7 +43,7 @@ test('fetchRowsConcurrently 在拉取期间新增数据时自动补齐尾页', a
   const rows = await fetchRowsConcurrently({
     pageSize: 1000,
     concurrency: 3,
-    totalCount: 2000, // 模拟 count 时只有 2000，拉取时涨到了 2300
+    totalCount: 2000,
     fetchPage: async (from, to) => allData.slice(from, to + 1)
   })
 

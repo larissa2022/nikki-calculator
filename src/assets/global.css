@@ -1,65 +1,238 @@
 @import "tailwindcss";
 @plugin "daisyui";
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 
-
-/* 下面继续保留你原本的 body 样式... */
 /* ==========================================
-   ✨ 奇迹暖暖极速搭配器 - 全局核心样式库
+   ✨ 奇迹暖暖极速搭配器 - 全局 Design Tokens 与基础样式
+   （统一视觉变量区：后续 UI 精雕直接调整此处变量即可全局生效）
    ========================================== */
 
+:root {
+  --nk-bg: #fdf2f8;
+  --nk-bg-dot: #fbcfe8;
+  --nk-surface: rgba(255, 255, 255, 0.94);
+  --nk-surface-solid: #ffffff;
+  --nk-surface-soft: #fff7fb;
+  --nk-border: #f3e8ff;
+  --nk-border-pink: #fbcfe8;
+  --nk-primary: #db2777;
+  --nk-primary-soft: #fdf2f8;
+  --nk-accent: #7c3aed;
+  --nk-accent-soft: #f5f3ff;
+  --nk-gradient: linear-gradient(135deg, #f472b6 0%, #d946ef 100%);
+  --nk-text: #1e293b;
+  --nk-text-muted: #64748b;
+  --nk-radius-lg: 20px;
+  --nk-radius-md: 14px;
+  --nk-radius-sm: 10px;
+  --nk-shadow-card: 0 8px 24px rgba(219, 39, 119, 0.08);
+  --nk-bottom-nav-height: 62px;
 
-/* 1. 基础重置 & 页面底层 (从 App.vue 抽离) */
-body { margin: 0; padding: 0; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background-color: #fdf2f8; background-image: radial-gradient(#fbcfe8 1px, transparent 1px); background-size: 20px 20px; color: #333; }
+  /* 精雕扩展 Tokens：柔樱粉 / 淡丁香 / 暖灰黑 */
+  --nk-pink-50: #fff7fa;
+  --nk-pink-100: #ffeaf2;
+  --nk-pink-200: #fbd5e5;
+  --nk-pink-400: #f08ab4;
+  --nk-lilac-50: #f9f6ff;
+  --nk-lilac-100: #efe8fd;
+  --nk-lilac-400: #a78bda;
+  --nk-text-strong: #3b3340;
+  --nk-text-soft: #8a8091;
+  --nk-line: #f3e6ee;
+  --nk-radius-pill: 999px;
+  --nk-space-1: 4px;
+  --nk-space-2: 8px;
+  --nk-space-3: 12px;
+  --nk-space-4: 16px;
+  --nk-shadow-soft: 0 4px 16px rgba(190, 120, 160, 0.10);
+  --nk-shadow-press: 0 1px 4px rgba(190, 120, 160, 0.14);
+  --nk-glow: 0 0 0 4px rgba(240, 138, 180, 0.16);
+  --nk-ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --nk-tap-min: 44px;
+}
+
+/* 1. 基础重置 & 页面底层 */
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--nk-bg);
+  background-image: radial-gradient(var(--nk-bg-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: var(--nk-text);
+  -webkit-font-smoothing: antialiased;
+}
 * { box-sizing: border-box; }
 
-/* 2. 核心布局容器 */
-.root-wrapper { display: flex; justify-content: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
-.app-container { width: 100%; max-width: 680px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border-radius: 24px; box-shadow: 0 10px 30px rgba(219, 39, 119, 0.1); border: 1px solid rgba(255,255,255,0.6); padding: 30px; margin: 0 auto; }
-@media (max-width: 768px) {
-  .root-wrapper { padding: 10px; }
-  .app-container { padding: 15px; border-radius: 16px; }
+/* 2. 核心布局容器（移动端紧凑单层边距，PC 端居中精致卡片） */
+.root-wrapper {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px 16px;
+}
+
+.app-container {
+  width: 100%;
+  max-width: 760px;
+  background: var(--nk-surface);
+  backdrop-filter: blur(12px);
+  border-radius: var(--nk-radius-lg);
+  box-shadow: var(--nk-shadow-card);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  padding: 22px 24px 28px;
+  margin: 0 auto;
+}
+
+@media (max-width: 767px) {
+  .root-wrapper {
+    padding: 0;
+    background-image: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  /* 关键：移动端必须移除 backdrop-filter，否则会形成 containing block，
+     导致内部 position: fixed 的底部导航被锁在文档底端而非视口底端 */
+  html, body, #app {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .root-wrapper {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    background: var(--nk-bg);
+  }
+  /* 防 iOS 聚焦自动放大（覆盖局部组件与 utility 小字号） */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* 3. 通用卡片与板块 (Card & Section) */
-.glass-card { background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(255, 255, 255, 0.3); padding: 30px; border-radius: 24px; margin-bottom: 25px; }
-.section-card { background: white; border-radius: 16px; padding: 24px; margin-bottom: 25px; box-shadow: 0 10px 25px rgba(124,58,237,0.05); border: 1px solid #f3f4f6; }
-.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.glass-card {
+  background: var(--nk-surface);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  padding: 24px;
+  border-radius: var(--nk-radius-lg);
+  margin-bottom: 18px;
+}
+.section-card {
+  background: var(--nk-surface-solid);
+  border-radius: var(--nk-radius-md);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.05);
+  border: 1px solid #f3f4f6;
+}
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 10px;
+}
+
+@media (max-width: 767px) {
+  .glass-card,
+  .section-card {
+    padding: 14px;
+    border-radius: var(--nk-radius-md);
+    margin-bottom: 12px;
+  }
+}
 
 /* 4. 标题与徽章 (Title & Badge) */
-.purple-title { color: #7c3aed; font-size: 18px; font-weight: 900; border-left: 4px solid #f472b6; padding-left: 12px; margin: 0; }
-.badge { font-size: 12px; padding: 4px 10px; border-radius: 10px; background: #f3f4f6; color: #64748b; font-weight: bold; }
+.purple-title { color: var(--nk-accent); font-size: 17px; font-weight: 900; border-left: 4px solid #f472b6; padding-left: 10px; margin: 0; }
+.badge { font-size: 12px; padding: 4px 10px; border-radius: 10px; background: #f3f4f6; color: var(--nk-text-muted); font-weight: bold; }
 
 /* 5. 通用表单控件 (Inputs, Selects, Textareas) */
-.custom-input, textarea, select { width: 100%; padding: 10px 12px; border: 2px solid #e5e7eb; border-radius: 10px; outline: none; font-weight: bold; background: #fff; color: #1e293b; box-sizing: border-box; transition: all 0.2s; }
-.custom-input:focus, textarea:focus, select:focus { border-color: #f472b6; box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.1); }
+.custom-input, textarea, select { width: 100%; padding: 10px 12px; border: 2px solid #e5e7eb; border-radius: var(--nk-radius-sm); outline: none; font-weight: bold; background: #fff; color: var(--nk-text); box-sizing: border-box; transition: all 0.2s; }
+.custom-input:focus, textarea:focus, select:focus { border-color: #f472b6; box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.12); }
 textarea { resize: vertical; font-family: inherit; }
 
-/* 6. 🌟 搜索下拉组件 (AdminView 与 ImportZone 彻底解耦共用) */
+/* 6. 搜索下拉组件 */
 .searchable-select { position: relative; width: 100%; }
-.search-input { width: 100%; padding: 8px 12px; border: 1px solid #f1f5f9; border-radius: 8px; outline: none; font-weight: bold; background: #fff; cursor: text; font-size: 13px; box-sizing: border-box; transition: border-color 0.2s;}
+.search-input { width: 100%; padding: 8px 12px; border: 1px solid #f1f5f9; border-radius: 8px; outline: none; font-weight: bold; background: #fff; cursor: text; font-size: 13px; box-sizing: border-box; transition: border-color 0.2s; }
 .search-input:focus { border-color: #f472b6; box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.1); }
-.select-dropdown { position: absolute; top: 100%; left: 0; right: 0; margin-top: 5px; background: white; border: 1.5px solid #fbcfe8; border-radius: 12px; max-height: 200px; overflow-y: auto; z-index: 1000; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+.select-dropdown { position: absolute; top: 100%; left: 0; right: 0; margin-top: 5px; background: white; border: 1.5px solid var(--nk-border-pink); border-radius: 12px; max-height: 200px; overflow-y: auto; z-index: 1000; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
 .option { padding: 10px 12px; cursor: pointer; font-size: 12px; color: #4b5563; border-bottom: 1px solid #f1f5f9; transition: all 0.2s; }
 .option:last-child { border-bottom: none; }
-.option:hover { background: #fdf2f8; color: #db2777; font-weight: bold; }
+.option:hover { background: var(--nk-primary-soft); color: var(--nk-primary); font-weight: bold; }
 .empty-option { text-align: center; color: #94a3b8; padding: 15px; font-style: italic; pointer-events: none; }
 
 /* 7. 通用按钮 (Buttons) */
-.btn-primary { background: linear-gradient(135deg, #a855f7 0%, #d946ef 100%); color: white; border: none; padding: 12px; border-radius: 14px; font-weight: bold; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 15px rgba(217, 70, 239, 0.2); text-align: center;}
-.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(217, 70, 239, 0.3); }
+.btn-primary { background: linear-gradient(135deg, #a855f7 0%, #d946ef 100%); color: white; border: none; padding: 12px; border-radius: var(--nk-radius-md); font-weight: bold; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 15px rgba(217, 70, 239, 0.2); text-align: center; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(217, 70, 239, 0.3); }
+.btn-primary:active, .btn-action-outline:active { transform: scale(0.97); }
+button { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
 .btn-primary:disabled { filter: grayscale(1); cursor: not-allowed; transform: none; box-shadow: none; }
 
 .btn-action-outline { background: #fff; border: 1.5px solid #ddd6fe; color: #8b5cf6; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s; }
 .btn-action-outline:hover { background: #8b5cf6; color: white; border-color: #8b5cf6; }
 
 /* 8. 全局基础动画 (Animations) */
-.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-.slide-enter-active { transition: all 0.3s ease-out; }
-.slide-enter-from { opacity: 0; transform: translateY(-10px); }
+.slide-enter-active { transition: all 0.25s ease-out; }
+.slide-enter-from { opacity: 0; transform: translateY(-8px); }
 
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes popIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes popIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+
+/* 9. 移动端管理后台：单屏 App 壳体（顶部常驻 + 内容内滚） */
+@media (max-width: 767px) {
+  .admin-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+  }
+  .admin-header {
+    flex-shrink: 0;
+    margin-bottom: 0 !important;
+    border-radius: 0 !important;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px !important;
+  }
+  .admin-tabs {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}

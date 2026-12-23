@@ -3,6 +3,8 @@ import { ref, reactive, computed } from 'vue'
 import { adminService } from '../api/adminService'
 import { suitService } from '../api/suitService'
 import { ATTRIBUTE_PAIRS, createClothesEntryFormState, normalizeClothingTags } from '../utils/gameConstants'
+import { buildClothingScoresFromForm } from '../utils/clothingScores'
+import { restorePendingSuitState } from '../utils/pendingSuitState'
 import { isAdminRole } from '../utils/roles'
 // 🌟 引入全局数值大脑
 import { GRADE_OPTIONS, SCORE_MATRIX, getBroadCategory } from './useScoreEngine'
@@ -59,6 +61,7 @@ export function useAudit() {
         normalizeText(item.stars),
         normalizeText(item.suit_id),
         normalizeText(item.temp_suit_name),
+        item.needs_suit_review === true ? 'needs-suit-review' : 'settled-suit-status',
         normalizeClothingTags(item.tags) || '',
         stableStringify(item.scores || {})
     ].join('||')
@@ -271,7 +274,11 @@ export function useAudit() {
                 stars: variant.sample?.stars || '',
                 suitLabel: variant.sample?.suit_id
                     ? '已关联套装'
-                    : (variant.sample?.temp_suit_name ? `新套装：${variant.sample.temp_suit_name}` : '无关联套装'),
+                    : (
+                        variant.sample?.temp_suit_name
+                            ? `新套装：${variant.sample.temp_suit_name}`
+                            : (variant.sample?.needs_suit_review ? '所属套装待确认' : '无关联套装（纯散件）')
+                    ),
                 tags: normalizeClothingTags(variant.sample?.tags) || '无标签',
                 pendingIds: variant.items.map(item => item.id).join(', ')
             }))
@@ -282,8 +289,9 @@ export function useAudit() {
         newClothes.game_id = bestItem.game_id || ''
         newClothes.category = bestItem.category
         newClothes.stars = Number(getMostFrequent(items.map(i => i.stars)))
-        newClothes.suit_id = bestItem.suit_id || ''
-        newClothes.suit_status = bestItem.suit_id ? 'existing' : ''
+        const pendingSuitState = restorePendingSuitState(bestItem)
+        newClothes.suit_id = pendingSuitState.suitId
+        newClothes.suit_status = pendingSuitState.status
         newClothes.existingClothesId = existingClothes?.id || ''
         newClothes.requiresManualReview = requiresManualReview
 
@@ -321,11 +329,18 @@ export function useAudit() {
                 newClothes[ap.gKey] = getMostFrequent(votes.map(v => v.g))
             })
         }
-        // 返回匹配到的套装 ID，供 UI 层处理显示逻辑
-        return newClothes.suit_id
+        // 返回完整套装状态，供 UI 层同步已有套装、临时套装和纯散件显示。
+        return pendingSuitState
     }
 
     // 6. 最终执行入库
+    const resetAuditSelection = () => {
+        Object.assign(newClothes, { ...createClothesEntryFormState(), pendingIds: [] })
+        newClothes.existingClothesId = ''
+        newClothes.requiresManualReview = false
+        auditSelectionInfo.value = null
+    }
+
     const executeSubmit = async () => {
         if (isSubmitting.value) {
             throw new Error('上一条审核还在处理中，请稍等片刻。')
@@ -341,7 +356,10 @@ export function useAudit() {
         if (!gameId) missingFields.push('短编号')
         if (gameId && !/^\d+$/.test(gameId)) missingFields.push('数字短编号')
         if (!newClothes.stars) missingFields.push('星级')
-        if (!newClothes.suit_id && newClothes.suit_status !== 'none') missingFields.push('套装状态')
+        if (
+            !newClothes.suit_id
+            && !['none', 'pending_review'].includes(newClothes.suit_status)
+        ) missingFields.push('套装状态')
         const matrix = SCORE_MATRIX[getBroadCategory(newClothes.category)] || SCORE_MATRIX['饰品']
         const invalidAttributeGrades = []
         ATTRIBUTE_PAIRS.forEach((pair, index) => {
@@ -368,17 +386,13 @@ export function useAudit() {
 
         isSubmitting.value = true
         try {
-            const calculatedScores = {}
-            // 🌟 修复：将数组单独提取为一个变量，彻底避开 JS 引擎的换行解析陷阱
-            const pairs = [['pair1', 'grade1'], ['pair2', 'grade2'], ['pair3', 'grade3'], ['pair4', 'grade4'], ['pair5', 'grade5']]
-            pairs.forEach(([p, g]) => {
-                calculatedScores[newClothes[p]] = matrix[newClothes[g]] || 0
-            })
+            const calculatedScores = buildClothingScoresFromForm(newClothes.category, newClothes)
 
             const payload = {
                 id: `custom_${Date.now()}`, game_id: gameId, name: clothesName,
                 category: newClothes.category, stars: Number(newClothes.stars), scores: calculatedScores,
                 suit_id: newClothes.suit_id || null,
+                needs_suit_review: newClothes.suit_status === 'pending_review',
                 tags: normalizeClothingTags(newClothes.tags) || null
             }
 
@@ -403,10 +417,7 @@ export function useAudit() {
             }
 
             const successName = newClothes.name
-            Object.assign(newClothes, { ...createClothesEntryFormState(), pendingIds: [] })
-            newClothes.existingClothesId = ''
-            newClothes.requiresManualReview = false
-            auditSelectionInfo.value = null
+            resetAuditSelection()
             await fetchAllData()
             return successName
         } finally {
@@ -414,19 +425,32 @@ export function useAudit() {
         }
     }
 
-    const rejectPendingItem = async (id) => {
-        await adminService.rejectPending('pending_clothes', id)
-        await fetchAllData()
+    const rejectPendingItem = async (ids) => {
+        if (isSubmitting.value) {
+            throw new Error('上一条审核还在处理中，请稍等片刻。')
+        }
+
+        isSubmitting.value = true
+        try {
+            const rejectedIds = await adminService.rejectPendingClothes(ids)
+            resetAuditSelection()
+            await fetchAllData()
+            return rejectedIds.length
+        } finally {
+            isSubmitting.value = false
+        }
     }
 
-    const approvePendingSuit = async (suitName) => {
-        await adminService.approveSuit(suitName)
+    const approvePendingSuit = async (suitName, options) => {
+        const result = await adminService.approveSuit(suitName, options)
         await fetchAllData()
         await fetchSuits()
+        return result
     }
-    const rejectPendingSuit = async (suitName) => {
-        await adminService.rejectPendingSuitsByName(suitName)
+    const rejectPendingSuit = async (suitName, reason) => {
+        const result = await adminService.rejectPendingSuitsByName(suitName, reason)
         await fetchAllData()
+        return result
     }
 
     // 对外暴露的属性和方法

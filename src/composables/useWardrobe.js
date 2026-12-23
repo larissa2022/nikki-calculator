@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { supabase } from '../api/supabase'
+import { createLatestIdentityRequestGuard } from '../utils/latestIdentityRequest'
 import { CLOTHES_CATALOG_SELECT, fetchRowsConcurrently } from '../utils/catalogPagination'
 
 const SUPABASE_PAGE_SIZE = 1000
@@ -9,6 +10,7 @@ const SUPABASE_PAGE_RETRY_LIMIT = 2
 const SUPABASE_RETRY_BACKOFF_MS = 400
 const INDEXED_DB_TIMEOUT_MS = 3000
 const CLOTHES_COUNT_TIMEOUT_MS = 5000
+const CATALOG_CACHE_TTL_MS = 15 * 60 * 1000 // 15 分钟自动后台校验更新，避免就地纠错/关卡修改永不刷新
 const FORCE_REFRESH_MIN_INTERVAL_MS = 30 * 1000
 
 const isDebugMode = () => {
@@ -245,19 +247,23 @@ const getFromLocal = async (key) => {
   }
 }
 
-// ====== 👗 衣柜核心逻辑导出 ======
+// ====== 👗 衣柜核心逻辑（模块级单例，避免 App.vue 与子组件状态割裂） ======
+const fullWardrobeData = ref([])
+const myWardrobeIds = ref([])
+const wardrobeSyncStatus = ref('idle')
+const wardrobeSyncError = ref('')
+const stagesData = ref([])
+const isLoading = ref(false)
+const loadingDebugMessage = ref('')
+const loadingProgress = ref({ loadedPages: 0, totalPages: 0, percent: 0, message: '' })
+const loadError = ref('')
+const isSaving = ref(false) // 防抖与防并发写的全局锁
+const wardrobeRequestGuard = createLatestIdentityRequestGuard()
+const myWardrobeSet = computed(() => new Set(myWardrobeIds.value))
 let lastCatalogFetchedAt = 0
 let catalogRefreshPromise = null
 
 export function useWardrobe() {
-  const fullWardrobeData = ref([])
-  const myWardrobeIds = ref([])
-  const stagesData = ref([])
-  const isLoading = ref(false)
-  const loadingDebugMessage = ref('')
-  const loadingProgress = ref({ loadedPages: 0, totalPages: 0, percent: 0, message: '' })
-  const loadError = ref('')
-  const isSaving = ref(false) // 🌟 1. 新增：防抖与防误触的全局锁
   const debugEnabled = isDebugMode()
 
   const setLoadingDebug = (message) => {
@@ -273,9 +279,6 @@ export function useWardrobe() {
     }
   }
 
-  // 🚀 高性能计算：使用 Set 实现 O(1) 极速查找
-  const myWardrobeSet = computed(() => new Set(myWardrobeIds.value))
-
   const refreshCatalogFromCloud = async ({ background = false, knownClothesCount = null } = {}) => {
     if (catalogRefreshPromise) return catalogRefreshPromise
 
@@ -286,7 +289,7 @@ export function useWardrobe() {
           loadedPages: 0,
           totalPages: knownClothesCount ? Math.ceil(knownClothesCount / SUPABASE_PAGE_SIZE) : 0,
           percent: 5,
-          message: '正在连接云端图鉴...'
+          message: '正在加载...'
         })
       }
 
@@ -299,18 +302,19 @@ export function useWardrobe() {
         onProgress: ({ loadedPages, totalPages, percent }) => {
           if (background) return
           if (totalPages > 0) {
+            const safePercent = Math.max(5, percent ?? 0)
             updateLoadingProgress({
               loadedPages,
               totalPages,
-              percent: Math.max(5, percent ?? 0),
-              message: `正在高速同步图鉴 ${loadedPages}/${totalPages}（${Math.max(5, percent ?? 0)}%）...`
+              percent: safePercent,
+              message: `正在加载 ${safePercent}%...`
             })
           } else {
             updateLoadingProgress({
               loadedPages,
               totalPages: 0,
               percent: Math.min(95, 10 + loadedPages * 2),
-              message: `正在高速同步图鉴（已完成 ${loadedPages} 个分片）...`
+              message: '正在加载...'
             })
           }
         },
@@ -351,15 +355,19 @@ export function useWardrobe() {
           loadedPages: loadingProgress.value.totalPages || 1,
           totalPages: loadingProgress.value.totalPages || 1,
           percent: 100,
-          message: '图鉴同步完成，正在写入本地缓存...'
+          message: '加载完成'
         })
       }
 
-      // 写入本地缓存放到后台异步完成，避免慢设备的 IndexedDB 写入阻塞首屏渲染
       setLoadingDebug('写入本地缓存')
       void Promise.all([
         saveToLocal('fullClothesData_v2', fullWardrobeData.value),
-        saveToLocal('stagesData', stagesData.value)
+        saveToLocal('stagesData', stagesData.value),
+        saveToLocal('catalogCacheMeta_v3', {
+          savedAt: lastCatalogFetchedAt,
+          clothesCount: fullWardrobeData.value.length,
+          stagesCount: stagesData.value.length
+        })
       ])
     })()
 
@@ -370,7 +378,7 @@ export function useWardrobe() {
     }
   }
 
-  // 1. 初始化加载图鉴 (含智能缓存比对 + 并发分页加速)
+  // 1. 初始化加载图鉴 (含智能缓存比对 + TTL 自动后台刷新 + 并发分页加速)
   const loadData = async ({ force = false, minIntervalMs = 0 } = {}) => {
     if (
       force
@@ -381,7 +389,7 @@ export function useWardrobe() {
       return
     }
 
-    // 已有内存数据时，强制刷新改为后台静默刷新，避免切到「套装图鉴」时锁死全屏
+    // 已有内存数据时，强制刷新改为后台静默刷新，不阻塞当前页面操作
     const hasMemoryData = fullWardrobeData.value.length > 0 && stagesData.value.length > 0
     if (force && hasMemoryData) {
       setLoadingDebug('已有图鉴数据，后台静默刷新')
@@ -397,15 +405,15 @@ export function useWardrobe() {
 
     isLoading.value = true
     loadError.value = ''
-    updateLoadingProgress({ loadedPages: 0, totalPages: 0, percent: 5, message: '正在检查本地缓存...' })
+    updateLoadingProgress({ loadedPages: 0, totalPages: 0, percent: 5, message: '正在加载...' })
     setLoadingDebug('开始加载图鉴')
     try {
-      // 并行读取本地缓存与远端 count，缩短冷启动等待
       setLoadingDebug('并行查询 clothes count 与本地缓存')
-      const [countResult, localClothes, localStages] = await Promise.all([
+      const [countResult, localClothes, localStages, cacheMeta] = await Promise.all([
         fetchClothesCountWithFallback(),
         getFromLocal('fullClothesData_v2'),
-        getFromLocal('stagesData')
+        getFromLocal('stagesData'),
+        getFromLocal('catalogCacheMeta_v3')
       ])
       const { count: cloudCount, error: countError, timedOut: countTimedOut } = countResult
 
@@ -418,14 +426,19 @@ export function useWardrobe() {
 
       const hasLocalCache = Array.isArray(localClothes) && localClothes.length > 0
         && Array.isArray(localStages) && localStages.length > 0
+      const isCacheExpired = !cacheMeta?.savedAt || (Date.now() - Number(cacheMeta.savedAt) >= CATALOG_CACHE_TTL_MS)
       const shouldRefreshCache = cloudCount === null
         || cloudCount === undefined
         || localClothes?.length !== cloudCount
+        || isCacheExpired
 
       if (!force && hasLocalCache) {
         setLoadingDebug('使用本地缓存')
         fullWardrobeData.value = localClothes
         stagesData.value = localStages
+        if (cacheMeta?.savedAt && !lastCatalogFetchedAt) {
+          lastCatalogFetchedAt = Number(cacheMeta.savedAt)
+        }
 
         if (shouldRefreshCache) {
           setLoadingDebug('使用本地缓存，后台刷新图鉴')
@@ -435,7 +448,7 @@ export function useWardrobe() {
               console.warn('后台刷新图鉴失败:', err)
               setLoadingDebug(`后台刷新图鉴失败：${err?.message || String(err)}`)
             })
-        } else {
+        } else if (!lastCatalogFetchedAt) {
           lastCatalogFetchedAt = Date.now()
         }
 
@@ -459,38 +472,64 @@ export function useWardrobe() {
 
   // 2. 从云端同步我的衣柜
   const syncWardrobeFromCloud = async (userId) => {
-    if (!userId) return
+    myWardrobeIds.value = []
+    wardrobeSyncError.value = ''
+
+    if (!userId) {
+      wardrobeSyncStatus.value = 'idle'
+      return
+    }
+
+    wardrobeSyncStatus.value = 'loading'
+    const request = wardrobeRequestGuard.begin(userId)
+    const isCurrentRequest = () => wardrobeRequestGuard.isCurrent(request, userId)
     try {
       const { data, error } = await supabase
         .from('user_wardrobes')
-        .select('owned_clothes') 
-        .eq('user_id', userId)   
+        .select('owned_clothes')
+        .eq('user_id', userId)
         .maybeSingle()
 
       if (error && error.code !== 'PGRST116') throw error
-      
-      if (data && data.owned_clothes) {
-        myWardrobeIds.value = normalizeOwnedIds(data.owned_clothes)
-      }
+      if (!isCurrentRequest()) return
+
+      myWardrobeIds.value = normalizeOwnedIds(data?.owned_clothes)
+      wardrobeSyncStatus.value = 'ready'
     } catch (err) {
+      if (!isCurrentRequest()) return
       console.error("☁️ 从云端同步衣柜失败:", err.message)
+      myWardrobeIds.value = []
+      wardrobeSyncError.value = err?.message || '衣柜读取失败'
+      wardrobeSyncStatus.value = 'error'
     }
   }
 
-  // 3. 🌟 将我的衣柜存入云端 (重构为：悲观更新安全版)
+  const resetWardrobeSession = () => {
+    wardrobeRequestGuard.invalidate()
+    myWardrobeIds.value = []
+    wardrobeSyncStatus.value = 'idle'
+    wardrobeSyncError.value = ''
+  }
+
+  // 3. 🌟 将我的衣柜存入云端 (悲观更新 + 并发防重入 + 跨账号守卫)
   const saveWardrobeToCloud = async (userId, pendingIds = null, options = {}) => {
     if (!userId) throw new Error('用户未登录')
-    
-    // 如果传入了新的待存数组，就用新的；如果没有，就兜底用旧的
+    if (isSaving.value) throw new Error('衣柜正在同步中，请稍候片刻再试。')
+
     const inputIds = normalizeOwnedIds(pendingIds || myWardrobeIds.value)
     const saveMode = options.mode || 'replace'
-    
-    isSaving.value = true // 🔒 开启界面锁
+    const saveRequest = wardrobeRequestGuard.begin(userId)
+    const isCurrentSave = () => wardrobeRequestGuard.isCurrent(saveRequest, userId)
+
+    isSaving.value = true // 🔒 开启全局并发锁
 
     try {
-      // 🛡️ 防御 1：强行查岗！防止移动端微信悄悄杀后台导致 Token 失效
+      // 🛡️ 防御 1：校验会话有效且当前登录账号与写入目标一致
       const { data: { session }, error: authErr } = await supabase.auth.getSession()
       if (authErr || !session) throw new Error('登录状态已过期，请重新登录！')
+      if (session.user?.id !== userId || !isCurrentSave()) {
+        throw new Error('当前账号状态已切换，本次衣柜保存已取消。')
+      }
 
       const { data: currentWardrobe, error: fetchError } = await supabase
         .from('user_wardrobes')
@@ -499,6 +538,9 @@ export function useWardrobe() {
         .maybeSingle()
 
       if (fetchError && fetchError.code !== 'PGRST116') throw fetchError
+      if (!isCurrentSave()) {
+        throw new Error('当前账号状态已切换，本次衣柜保存已取消。')
+      }
 
       const cloudIds = normalizeOwnedIds(currentWardrobe?.owned_clothes)
       const dataToSave = saveMode === 'merge'
@@ -513,38 +555,47 @@ export function useWardrobe() {
       const { error } = await supabase
         .from('user_wardrobes')
         .upsert(
-          { user_id: userId, owned_clothes: dataToSave }, 
+          { user_id: userId, owned_clothes: dataToSave },
           { onConflict: 'user_id' }
         )
 
       if (error) throw error
-      
-      // 🛡️ 防御 3：只有数据库明确没报错，才允许前台数组更新！！！
-      if (pendingIds) {
-        myWardrobeIds.value = dataToSave // 顺手去个重
+      if (!isCurrentSave()) {
+        return dataToSave
       }
-      
-      return dataToSave // 告诉外部组件“保存成功了！”
+
+      wardrobeSyncStatus.value = 'ready'
+      wardrobeSyncError.value = ''
+
+      // 🛡️ 防御 3：只有数据库明确成功且身份未切换，才更新全局前台数组
+      if (pendingIds || saveMode === 'merge') {
+        myWardrobeIds.value = dataToSave
+      }
+
+      return dataToSave
     } catch (err) {
       console.error('保存云端失败:', err)
-      throw err // 把错误抛出去，让录入按钮捕获并弹窗警告
+      throw err
     } finally {
-      isSaving.value = false // 🔓 无论成功失败，解开界面锁
+      isSaving.value = false // 🔓 无论成功失败，解开全局锁
     }
   }
 
   return {
     fullWardrobeData,
     myWardrobeIds,
+    wardrobeSyncStatus,
+    wardrobeSyncError,
     stagesData,
     isLoading,
     loadingDebugMessage,
     loadingProgress,
     loadError,
-    isSaving, // 🌟 把锁暴露给外部组件
+    isSaving,
     myWardrobeSet,
     loadData,
     syncWardrobeFromCloud,
+    resetWardrobeSession,
     saveWardrobeToCloud,
     FORCE_REFRESH_MIN_INTERVAL_MS
   }

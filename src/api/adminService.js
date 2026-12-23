@@ -2,7 +2,25 @@
 import { supabase } from './supabase'
 import { getRoleKey, getRoleLevel, getRoleUpdatePayload } from '../utils/roles'
 
-const chunkArray = (items, size = 100) => {
+const ADMIN_PAGE_SIZE = 1000
+
+const fetchAllPaginated = async (buildQuery) => {
+    const rows = []
+    let from = 0
+
+    while (true) {
+        const { data, error } = await buildQuery(from, from + ADMIN_PAGE_SIZE - 1)
+        if (error) throw error
+        const page = data || []
+        rows.push(...page)
+        if (page.length < ADMIN_PAGE_SIZE) break
+        from += ADMIN_PAGE_SIZE
+    }
+
+    return rows
+}
+
+const chunkArray = (items, size = 40) => {
     const chunks = []
     for (let i = 0; i < items.length; i += size) {
         chunks.push(items.slice(i, i + size))
@@ -23,13 +41,15 @@ const fetchExistingClothesForPending = async (pendingClothes) => {
 
     const rows = []
     for (const chunk of chunkArray(gameIds)) {
-        const { data, error } = await supabase
-            .from('clothes')
-            .select('id,name,category,game_id')
-            .in('game_id', chunk)
-
-        if (error) throw error
-        rows.push(...(data || []))
+        const chunkRows = await fetchAllPaginated((from, to) => (
+            supabase
+                .from('clothes')
+                .select('id,name,category,game_id')
+                .in('game_id', chunk)
+                .order('id', { ascending: true })
+                .range(from, to)
+        ))
+        rows.push(...chunkRows)
     }
 
     return rows
@@ -44,7 +64,8 @@ const createFriendlyCompleteExistingError = (error) => {
         if (rawMessage.includes('套装关联已有非空值')) return '套装关联冲突'
         if (rawMessage.includes('临时套装名已有非空值')) return '临时套装名冲突'
         if (rawMessage.includes('标签已有非空值')) return '标签冲突'
-        if (rawMessage.includes('不属于本次正式库补全范围')) return '待审核记录不匹配'
+        if (rawMessage.includes('不属于本次正式库补全范围')
+            || rawMessage.includes('与本次正式库补全最终数据不一致')) return '待审核记录不匹配'
         if (rawMessage.includes('通过数量异常')) return '待审核状态已变化'
         if (rawMessage.includes('没有补全正式库权限')) return '权限不足'
         if (rawMessage.includes('正式库服装不存在')) return '正式库记录不匹配'
@@ -94,23 +115,37 @@ export const adminService = {
         return { userId: user.id, role: getRoleKey(profile), roleLevel: getRoleLevel(profile) };
     },
 
-    // 2. 获取审核大盘数据 (散件、套装、贡献度统计)
+    // 2. 获取审核大盘数据 (散件、套装、贡献度统计；全部分页读取并显式检查错误)
     async getPendingData() {
-        const [clothesRes, suitsRes, contribRes] = await Promise.all([
-            supabase.from('pending_clothes').select('*, suits(name)').eq('status', 'pending').order('id', { ascending: false }),
-            supabase.from('pending_suits').select('*').eq('status', 'pending').order('created_at', { ascending: false }),
-            supabase.from('pending_clothes').select('submitted_by').eq('status', 'approved')
+        const [pendingClothes, suitsRes, approvedContribRows] = await Promise.all([
+            fetchAllPaginated((from, to) => (
+                supabase
+                    .from('pending_clothes')
+                    .select('*, suits(name)')
+                    .eq('status', 'pending')
+                    .order('id', { ascending: false })
+                    .range(from, to)
+            )),
+            supabase.rpc('list_pending_suits_for_review'),
+            fetchAllPaginated((from, to) => (
+                supabase
+                    .from('pending_clothes')
+                    .select('submitted_by')
+                    .eq('status', 'approved')
+                    .order('id', { ascending: true })
+                    .range(from, to)
+            ))
         ]);
 
-        // 🌟 修复：取代原先脆弱的可选链操作，使用前置结构判断
+        if (suitsRes.error) throw new Error('获取套装审核队列失败: ' + suitsRes.error.message)
+
         const countsMap = {};
-        if (contribRes.data && Array.isArray(contribRes.data)) {
-            contribRes.data.forEach(row => {
+        if (Array.isArray(approvedContribRows)) {
+            approvedContribRows.forEach(row => {
                 if (row.submitted_by) countsMap[row.submitted_by] = (countsMap[row.submitted_by] || 0) + 1;
             });
         }
 
-        const pendingClothes = clothesRes.data || []
         const existingClothes = await fetchExistingClothesForPending(pendingClothes).catch(err => {
             console.error('获取正式库重复项失败:', err)
             return []
@@ -124,10 +159,17 @@ export const adminService = {
         };
     },
 
-    // 3. 获取全站玩家档案 (仅限超管)
+    // 3. 获取全站玩家档案 (仅限超管；分页读取并检查错误)
     async getAllUsers(countsMap) {
-        const { data } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-        return (data || []).map(u => ({
+        const data = await fetchAllPaginated((from, to) => (
+            supabase
+                .from('profiles')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .range(from, to)
+        ));
+        return data.map(u => ({
             ...u,
             role: getRoleKey(u),
             role_level: getRoleLevel(u),
@@ -142,51 +184,49 @@ export const adminService = {
         return true;
     },
 
-    async approveSuit(name) {
+    async approveSuit(name, { allowWithoutPending = false } = {}) {
         const cleanName = name?.trim()
         if (!cleanName) throw new Error('套装名称不能为空')
 
-        const { error: insertErr } = await supabase
-            .from('suits')
-            .upsert(
-                [{ name: cleanName }],
-                { onConflict: 'name', ignoreDuplicates: true }
-            )
-
-        if (insertErr) {
-            throw new Error('写入套装库失败: ' + insertErr.message)
-        }
-
-        const { error: delErr } = await supabase
-            .from('pending_suits')
-            .delete()
-            .eq('name', cleanName)
-
-        if (delErr) {
-            throw new Error('清理待办套装失败: ' + delErr.message)
-        }
-
-        return true
+        const { data, error } = await supabase.rpc('review_pending_suit', {
+            p_name: cleanName,
+            p_decision: allowWithoutPending ? 'create' : 'approve',
+            p_reason: null
+        })
+        if (error) throw new Error('批准套装失败: ' + error.message)
+        return data
     },
 
-    // 6. 驳回任意申请
-    async rejectPending(tableName, id) {
-        const { error } = await supabase.from(tableName).update({ status: 'rejected' }).eq('id', id);
-        if (error) throw error;
-        return true;
-    },
+    // 6. 驳回当前选中的服装申请
+    async rejectPendingClothes(ids) {
+        const pendingIds = [...new Set((Array.isArray(ids) ? ids : [ids]).filter(Boolean))]
+        if (!pendingIds.length) throw new Error('没有可驳回的服装申请')
 
-    async rejectPendingSuitsByName(name) {
-        const cleanName = name?.trim()
-        if (!cleanName) throw new Error('套装名称不能为空')
-
-        const { error } = await supabase
-            .from('pending_suits')
+        const { data, error } = await supabase
+            .from('pending_clothes')
             .update({ status: 'rejected' })
-            .eq('name', cleanName)
+            .in('id', pendingIds)
+            .eq('status', 'pending')
+            .select('id')
 
-        if (error) throw error
-        return true
+        if (error) throw new Error('驳回服装申请失败: ' + error.message)
+        if ((data || []).length !== pendingIds.length) {
+            throw new Error('部分服装申请的状态已经变化，请刷新审核页后重试。')
+        }
+        return data.map(item => item.id)
+    },
+
+    async rejectPendingSuitsByName(name, reason) {
+        const cleanName = name?.trim()
+        if (!cleanName) throw new Error('套装名称不能为空')
+
+        const { data, error } = await supabase.rpc('review_pending_suit', {
+            p_name: cleanName,
+            p_decision: 'reject',
+            p_reason: reason?.trim() || null
+        })
+        if (error) throw new Error('驳回套装失败: ' + error.message)
+        return data
     },
 
     async findClothesByNameCategory(name, category) {
@@ -217,7 +257,8 @@ export const adminService = {
             p_suit_id: payload.suit_id || null,
             p_temp_suit_name: payload.temp_suit_name || null,
             p_tags: payload.tags || null,
-            p_pending_ids: pendingIds || []
+            p_pending_ids: pendingIds || [],
+            p_needs_suit_review: payload.needs_suit_review === true
         });
 
         if (error) {
